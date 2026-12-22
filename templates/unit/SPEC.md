@@ -1,0 +1,45 @@
+---
+id: area.unit-name        # stable; tests, traces and unit.json refer to it
+risk: standard            # critical, standard or low
+owner: team-or-person
+depends_on: []            # ids of other units
+---
+
+# Unit name
+
+## Purpose
+
+One or two sentences: who needs this, and what they can do with it.
+
+## Requirements
+
+One testable sentence each: when something happens, the system does something.
+Never reuse an ID. Each one needs at least one test in `acceptance/` that names it.
+
+- ABC-1  When …, the system …
+
+## Always true
+
+What must hold for every input. Each line gets a property-based test.
+
+- ABC-A1  …
+
+## Limits
+
+Speed, size, rate and cost, as numbers.
+
+## Signals
+
+The events and metrics this unit emits. Dashboards depend on these names, so a rebuild keeps them.
+
+## Not covered
+
+What someone might expect here and won't find.
+
+## Why
+
+Links to the decision records behind this unit, and what was tried and dropped.
+
+## Open questions
+
+Write each one as `OPEN: …`. An open question blocks the merge. Delete this section when it's empty.

@@ -1,0 +1,460 @@
+# Manifesto for LLM-driven development
+
+We keep the spec and treat the code as replaceable. An app is defined by its requirements, contracts, acceptance tests, decisions and data. Any part of the code can be deleted and rebuilt from those by a better model.
+
+"We" here means any team that adopts this document. It's independent of company, language, framework and model vendor. Tools are named only as examples.
+
+## The rules
+
+1. **The spec owns behaviour.** If the code does something the spec doesn't say, one of them is wrong. The pull request that finds the mismatch fixes it.
+2. **Every requirement has an ID and a test.** Until a test cites it, a requirement doesn't count as specified.
+3. **Behaviour specs name no language, framework or model.** Those choices live in decision records, where they can change.
+4. **Every unit can be deleted.** A unit is one folder with one public interface, one spec and its own acceptance tests.
+5. **Generators and codemods come before models.** A model writes only what a deterministic tool can't.
+6. **Each fact has one home.** Everything else links to it or is generated from it.
+7. **Gates are automated and only tighten.** An exception needs a decision record with an expiry date.
+8. **The writer doesn't mark its own work.** Acceptance tests and blocking reviews come from a different session, and on critical units from a different model.
+9. **Every change records its author.** Model, tool, spec version and date are stored with the unit.
+10. **Every unit has a score.** We spend effort where a weak score meets high impact.
+11. **A new version must beat the old one.** A rebuilt unit ships only if it passes everything the old one passed and scores at least as high.
+12. **Data outlives code.** Migrations and stored records are never regenerated.
+13. **Production writes specs too.** Every incident ends as a new requirement and a test.
+
+The rules build on four sources. GitHub's Spec Kit [separates the stable "what" from the flexible "how"](https://blog.github.com/ai-and-ml/generative-ai/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/). DeepEval [defines "good" before building](https://deepeval.com/blog/eval-driven-development). Documentation-Driven Development [wants a project rebuildable from its documents](https://documentationfirst.ai/). Apiiro [treats model output as unproven until checked](https://apiiro.com/glossary/llm-driven-development).
+
+We add three things we didn't find there: proof that a rebuild works, a record of which model wrote what, and a way to pick what to rebuild first.
+
+### What each goal rests on
+
+| Goal | What carries it | How we see it |
+| --- | --- | --- |
+| Consistency | Generators, codemods, shared gates | Units that still match their generator |
+| Quality | Hard gates, writer kept apart from reviewer | Bugs reaching production, per unit |
+| Scalability | Explicit contracts, so units are built in parallel; load targets with numbers | Tasks blocked by another unit; load-test results |
+| Testability | Requirement IDs, tests through the public interface | Mutation score; requirements with no test |
+| Observability | Signals named in each spec, unit ID on every trace | Share of errors traced to a unit |
+| Organisation | One folder per unit, one map of documents | Questions a fresh session has to ask |
+| Maintenance | Scores, provenance, a rebuild queue | The weakest unit's score over time |
+| DRY | One home per fact, a duplication gate | Duplicated lines, % |
+
+## How it fits together
+
+```mermaid
+flowchart TB
+  subgraph kept["Kept: this defines the app"]
+    direction LR
+    spec["Spec"] ~~~ contract["Contract"] ~~~ tests["Acceptance tests"] ~~~ decisions["Decisions"] ~~~ data["Data"]
+  end
+  shell["<b>Generate the shell</b><br/>A code generator, no model involved"]
+  code["<b>Write the code</b><br/>A model, in a session of its own"]
+  gates["<b>Hard gates</b><br/>Types, tests, mutation, contracts, budgets"]
+  merge["<b>Merge and record</b><br/>Model, date and spec version in unit.json"]
+  prod["<b>Run in production</b><br/>Traces and errors carry the unit ID"]
+  score["<b>Score every unit</b><br/>Strength, impact, age of the model"]
+  kept -- "new unit" --> shell
+  shell --> code
+  code --> gates
+  gates -- "fail: fix or escalate" --> code
+  gates -- "pass" --> merge
+  merge --> prod
+  prod --> score
+  score -- "rebuild the weakest" --> shell
+  prod -- "an incident becomes a requirement and a test" --> kept
+```
+
+The top band is what we would need to rebuild the app from nothing. Everything below it can be repeated, by any model, as often as it pays off.
+
+## Specs
+
+Unit specs sit beside the code, as unit tests do, but they outlive it. A unit test describes one implementation and dies with it. The spec, the contract and the acceptance tests survive a rebuild.
+
+### Where things live
+
+```
+features/password-reset/
+├── SPEC.md        kept      risk, owner, requirements with IDs, limits, signals
+├── contract.ts    kept      public types and schemas
+├── acceptance/    kept      tests through the public interface only
+├── unit.json      kept      who built it and how it scores
+└── src/           rebuilt   implementation and its own unit tests
+```
+
+- A spec goes in the lowest folder that contains everything it describes.
+- A flow that crosses units gets its spec in `docs/flows/`.
+- The example uses TypeScript, but the layout works in any language. The contract is the one kept file tied to it, so at system boundaries we use OpenAPI or JSON Schema.
+- People and models write `SPEC.md`. Only tools write `unit.json`. No fact appears in both, apart from the ID that links them.
+
+### What a unit spec contains
+
+Each requirement is one testable sentence: when something happens, the system does something. For example:
+
+```markdown
+---
+id: auth.password-reset
+risk: critical
+owner: identity-team
+depends_on: [auth.session, email.send]
+---
+## Purpose
+Let a user who forgot their password get back in without support.
+
+## Requirements
+- PWR-1  When someone asks for a reset, the reply is the same whether or not the account exists.
+- PWR-2  When a code is used, every other code for that account stops working.
+- PWR-3  When a code is older than 15 minutes, it is refused.
+
+## Always true
+- PWR-A1  A code works at most once.
+
+## Limits
+Reply within 300 ms for 95% of requests. Five requests per account per hour.
+
+## Signals
+password_reset.requested, password_reset.completed, password_reset.refused{reason}
+
+## Not covered
+Accounts that sign in only through Google.
+
+## Why
+ADR-0012: codes, not links.
+```
+
+### How much spec a unit needs
+
+The size follows the stakes. When Birgitta Böckeler tried Kiro on a small bug, it [produced four user stories and 16 acceptance criteria](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html).
+
+| Risk | Applies to | Needs |
+| --- | --- | --- |
+| Critical | Money, sign-in, personal data | Full spec, read by a person, plus held-out tests that the implementing model never sees |
+| Standard | Most features | Requirements, contract, acceptance tests |
+| Low | Static pages, internal tools | One paragraph of purpose and a contract |
+
+### Keeping specs true
+
+- **Order of work:** spec, then a failing acceptance test, then code.
+- **Behaviour changes are visible.** A pull request that edits a contract or an acceptance test must also edit the spec. One marked "no behaviour change" must leave all three alone.
+- **IDs are checked in CI.** It fails on a requirement no test cites, and on a test citing an ID that doesn't exist.
+- **Models don't guess.** An unanswered question is written into the spec as `OPEN:` and blocks the merge.
+- **Rebuild drill, monthly.** We delete one unit's `src/` and a fresh session rebuilds it without seeing the old code. Whatever it gets wrong was missing from the spec.
+- **Agents load only the specs they need.** An ETH Zurich study found that always-loaded context files [didn't raise task success and cost over 20% more](https://www.sri.inf.ethz.ch/publications/gloaguen2026agentsmd).
+- **What we learn about a unit goes into its spec.** A note tied to old code is lost when the code is rebuilt.
+
+## App-level documents
+
+We keep both a high-level design (HLD) and a low-level design (LLD), but shrink the LLD. An LLD that describes current internals goes stale at every rebuild. It should hold only what no single unit can tell you: the data model, rules that must always hold, and flows across units.
+
+Size is the other reason. An LLD of thousands of lines is too much to load for one task, and most of it belongs beside the code it describes.
+
+| Document | What it answers | Changes when |
+| --- | --- | --- |
+| Product brief | Who it's for, what it does, what it won't do | The audience or scope changes |
+| HLD | The parts, how they talk, main flows, outside services | A part or service is added or removed |
+| LLD | Data model, invariants, flows across units | One of those changes, not when a unit is rebuilt |
+| Decision records (ADRs) | What we chose, why, and what we rejected | Never; a new record replaces an old one |
+| Glossary | One name per concept, used in specs, code and UI | A concept is added or renamed |
+| Quality targets | Speed, load, accessibility, uptime and cost, as numbers | A target changes |
+| Data and threat model | Which personal data we hold, who might attack, what stops them | We store new data or open a new way in |
+| Runbooks | How to deploy, roll back and recover | After an incident or an infrastructure change |
+| AI evals | For features that call a model: the example set and pass marks | A prompt or model changes, or a new failure appears |
+| Assistant instructions | Commands, unusual conventions, links to the rest | A command or convention changes, or a model no longer needs the rule |
+
+- **When documents disagree:** the unit spec wins on behaviour, and the latest decision record wins on technology and structure.
+- **Decision records are never edited.** A new one replaces an old one, so the reasoning survives.
+- **Quality targets are requirements.** They get IDs and tests like any other. WCAG 2.2 AA is the accessibility floor.
+- **AI features need evals as well as tests.** DeepEval suggests [about 100 good examples and three to five metrics](https://deepeval.com/blog/eval-driven-development), chosen to match human judgement.
+- **Assistant instructions stay short.** Keep one source and generate the file each assistant reads from it.
+
+## Scaffolding
+
+A model may write the same pattern twice. The third time, it writes the generator.
+
+| Situation | Tool | Examples | What the model does |
+| --- | --- | --- | --- |
+| New repo | Project template | Nx, Copier, Cookiecutter | Picks options |
+| New unit, screen or endpoint | Code generator | Nx generators, Plop, Copier | Fills in the body |
+| Same edit in more than ten places | Codemod on the syntax tree | ast-grep, ts-morph, LibCST, OpenRewrite | Writes and tests the codemod, not the edits |
+| Improving repos already scaffolded | Versioned migration | `nx migrate`, `copier update` | Handles what the migration couldn't |
+| Code that mirrors a schema | Code generation for types, clients and validators | OpenAPI and GraphQL generators | Nothing |
+| Logic with no pattern | A model |  | All of it |
+
+- **Generated files say so.** A header names the generator and its version. We rerun it; we don't edit the output by hand.
+- **Every codemod leaves a lint rule behind,** so the old pattern can't return. An ast-grep rule can find, fix and block the same pattern.
+- **Generators are tested like products.** CI scaffolds a sample app and runs every gate on it.
+- **Models and AST tools work together.** Google's migration teams [recommend combining them](https://arxiv.org/pdf/2501.06972). In [39 of its migrations](https://arxiv.org/abs/2504.09691) a model wrote 74% of the changes, and developers put the total time at about half that of earlier manual work.
+
+**Don't stop at day one.** A template is used once per repo. The generator for the next unit and the migration for existing repos are used for the life of the app, so they matter more.
+
+## Hard gates
+
+A gate is a check that can stop a merge. The first five are common practice. The rest tie the code to its specs, and those are what make a rebuild safe.
+
+| Gate | Stops the merge when | Example tools |
+| --- | --- | --- |
+| Types and lint | Any error, accessibility rules included | The language's own checker and linter |
+| Module boundaries | A package imports what it shouldn't | dependency-cruiser, ArchUnit, import-linter |
+| Coverage ratchet | Coverage falls below the baseline | Any coverage tool and a committed baseline |
+| End-to-end | An affected flow fails, or no test ran | Playwright, Cypress |
+| Supply chain | A secret, unpinned dependency or known vulnerability | A secret scanner and a dependency audit |
+| Spec links | A requirement has no test, or a test has no requirement | A small script |
+| Fails first | A new requirement's test already passes on the old code | A small script |
+| Mutation score | Changed code falls below the floor for its risk | StrykerJS, PIT, mutmut, cargo-mutants |
+| Duplication and dead code | Either one grows | jscpd, Knip, Vulture |
+| Contract break | A public contract changes incompatibly | oasdiff, API Extractor, Buf |
+| Generated files | Rerunning the generator changes them, assistant instructions included | The generator |
+| New dependency | No decision record covers it | A small script |
+| Provenance | A unit's record is missing or doesn't match its spec | A small script |
+| Speed and size budgets | A limit in the spec is exceeded | Lighthouse CI, size-limit, k6 |
+
+### Introducing a gate
+
+1. **Measure.** It reports for two weeks and stops nobody.
+2. **Ratchet.** Today's value becomes the baseline, and new code can't make it worse.
+3. **Floor.** Each risk level gets a minimum, starting with critical units.
+
+### Keeping gates honest
+
+- **A pull request can't weaken its own checks.** Gate settings and baselines are read from `main`.
+- **The implementer's commits can't touch `acceptance/`.** Those tests arrive as separate commits, from a separate session.
+- **Each gate is tested with a change it must reject.** In one rebuild tool, [the enforcement hook crashed on every call](https://arxiv.org/pdf/2608.23616), so the rule wasn't enforced until a later fix.
+- **Failures explain the fix.** The message names the rule, the file and what to do, because the reader is usually a model.
+- **An AI review finding blocks only with proof:** a failing test, or the ID of the requirement it breaks.
+- **Exceptions expire.** Each has an owner, a reason and a date, and CI fails after the date.
+- **Cheap checks run first.** Types, lint and spec links run locally on drafts. CI starts when the pull request is marked ready. Full mutation runs happen at night.
+- **Shared gates live in one repo that every project uses,** so a fix lands once.
+
+## Model provenance
+
+We record the model per unit, not in code comments. A comment is wrong after the first edit and gone after a rebuild.
+
+| Level | Where | What it holds | Used for |
+| --- | --- | --- | --- |
+| Unit | `unit.json` | Model, tool, date, spec hash, generator version, scores | The main record; drives the rebuild queue |
+| Commit | Trailers such as `AI-Model:` and `Spec:` | Who did which part of the work | History |
+| Line | Git AI notes or Agent Trace records | Which session wrote which lines | Optional, for audits |
+
+A squash merge can drop trailers, so a job writes the unit record after the merge. For lines, [Agent Trace](https://www.infoq.com/news/2026/02/agent-trace-cursor/) is a draft open format published by Cursor, and Git AI keeps similar data in git notes. We rebuild units, not lines, so neither is required.
+
+An example record:
+
+```json
+{
+  "id": "auth.password-reset",
+  "spec": "sha256:9f2c…",
+  "built": {
+    "model": "vendor-a/model-5",
+    "tool": "coding-agent@3.2",
+    "date": "2026-12-22",
+    "generator": "unit-generator@2.0.0",
+    "edited_by_hand": 0.04
+  },
+  "acceptance_tests_by": "vendor-b/model-7",
+  "strength": 83,
+  "parts": { "tests": 24, "requirements": 20, "production": 18, "structure": 12, "rebuild": 9 }
+}
+```
+
+### What gets rebuilt first
+
+The oldest model's code isn't always the weakest. We rank by what a failure would cost and how little evidence we have, then use model age as a multiplier:
+
+```math
+\text{priority} = \text{impact} \times \left(1 - \frac{\text{strength}}{100}\right) \times (1 + \text{generations behind})
+```
+
+Impact is 3 for critical units, 2 for standard and 1 for low. Four invented units show the effect:
+
+| Unit | Impact | Strength | Generations behind | Priority |
+| --- | --- | --- | --- | --- |
+| Payment webhook | 3 | 55 | 1 | 2.70 |
+| Marketing page | 1 | 60 | 4 | 2.00 |
+| Item list | 2 | 70 | 2 | 1.80 |
+| Sign-in | 3 | 92 | 3 | 0.96 |
+
+Sorting by age alone would start with the marketing page. Sign-in is three generations old, yet it comes last because its tests are strong and a rebuild would mostly add risk.
+
+### Rebuilding a unit
+
+1. **Strengthen the tests first.** If the mutation score is under the floor for its risk, improve the acceptance tests while the old code still runs.
+2. **Start fresh.** A new session gets the spec, contract and acceptance tests. It can't see the old `src/`.
+3. **Run every gate.**
+4. **Compare old and new** on the same recorded and generated inputs. Each difference is a bug or a missing requirement.
+5. **Keep the better one.** The new version ships only if it scores at least as high.
+6. **Release gradually,** with the old version ready to restore for one release.
+
+Step 1 matters most. A 2026 [case study of deleting and rebuilding modules](https://arxiv.org/abs/2610.17197) suggests that what outlives the code is the knowledge its tests exercise.
+
+## Scoring the code
+
+Each unit gets a strength score from 0 to 100, recalculated every night. The weakest units, weighted by impact, become the next work.
+
+| Part | Weight | How it's measured |
+| --- | --- | --- |
+| Test strength | 30 | Mutation score |
+| Requirements covered | 20 | Share of requirement IDs with a passing test |
+| Production record | 20 | Incidents and error rate over 90 days |
+| Structure | 15 | Complexity, duplication, number of dependencies |
+| Rebuild result | 15 | Share of held-out tests passed at the last rebuild drill |
+
+- **The weights are an opening guess.** After three months we check whether low scores predicted bugs, and adjust.
+- **We show the parts, not only the total.** A single number gets gamed, by people and by models.
+- **Structure still matters when models write the code.** CodeScene, which sells code-quality tools, reports [at least 30% more defect risk](https://tools.prnewswire.com/en-us/live/20813/release/20260128EN71904) when AI assistants work on unhealthy code.
+
+### Our own benchmark for models
+
+- It holds 20 to 30 finished tasks from our repos, each with its spec and held-out tests.
+- Every new model runs each task three times, because one run can be luck. We record pass rate, gate failures, cost and time.
+- The result decides which tier a model belongs to and how many generations behind an older one counts. Public leaderboards only decide what we try.
+
+### What production tells us
+
+- Every trace, log line and error carries the unit's ID and version. A bug then points to a unit, its spec and the model that wrote it.
+- Signal names are part of the spec, so dashboards and alerts survive a rebuild.
+- On critical units, each requirement has a signal that shows it working in production.
+- An incident becomes a requirement and a failing test before the fix ships.
+
+## Testing the tests
+
+Mutation testing is the main check, but it isn't enough alone. It makes small deliberate errors in the code and counts how many the tests notice. It can't tell whether the tests expect the right thing.
+
+Research on model-written tests backs this up. A [2026 study across 11 models](https://arxiv.org/html/2607.22880v1) found only a moderate link between mutation score and real bugs caught, about 0.5 where 1 is perfect. The method also assumes the tests pass, so it says nothing useful when they were written against buggy code.
+
+We therefore ask six questions, each with its own check:
+
+| Question | Check | When |
+| --- | --- | --- |
+| Is every requirement tested? | Spec links | Every pull request |
+| Does the test detect the new behaviour? | A new requirement's test must fail on the old code | Every pull request |
+| Would the tests notice a mistake in the code? | Mutation testing | Changed files per pull request, everything at night |
+| Would they notice a broken requirement? | Requirement sabotage: a model writes code that breaks one requirement and tries to pass | Critical units, and before any rebuild |
+| Do rules hold for inputs nobody thought of? | Property-based tests for each "always true" line | Every pull request |
+| Did the model fit the tests instead of the spec? | Held-out tests the implementer never sees | Critical units, rebuilds and model benchmarks |
+
+- **Starting floors for mutation score:** 80% on critical units, 60% on standard, none on low.
+- **Tests come from the spec, not the code.** The session that writes them sees the spec and contract only. Otherwise it records today's bugs as expected behaviour.
+- **Prompt for the dull inputs.** Another study found model-written tests covered [null inputs in 35% of the cases that needed them, and negative ones in 24%](https://arxiv.org/html/2610.32548).
+- **Surviving mutants are sorted, not chased.** Each one gets a new test, a clearer spec, or a note that it changes nothing.
+- **Flaky tests have a week.** A test that fails on unchanged code is fixed or deleted.
+
+**Held-out tests live outside the working repo.** CI runs them and reports only pass or fail, because even an error message can reveal what they look for.
+
+## Orchestration
+
+Repos name a model tier, never a model. Three are enough: premium, standard and economy. One shared file maps tiers to models, and our own benchmark updates it.
+
+| Job | Model tier | Why |
+| --- | --- | --- |
+| Question the brief and write the spec | Premium | A mistake here is copied into everything after it |
+| HLD, decision records, splitting work into units | Premium | Hard to undo |
+| Acceptance and held-out tests | Standard; premium on critical units | Needs judgement about the spec, not the code |
+| Implementation | Standard | The spec and gates carry the difficulty |
+| Boilerplate and bulk edits | No model | Generators and codemods |
+| Unfamiliar failures | Premium | A weaker model may fix the wrong thing |
+| First-pass review, docs, release notes | Economy | High volume, low risk |
+| Blocking review | At least as strong as the writer; a different model on critical units | A weaker reviewer can make good code worse |
+| Security review of critical units | Premium | The cost of a miss |
+
+- **Contracts first, then parallel work.** Units with agreed contracts and no shared files are built at the same time, each in its own worktree.
+- **Each session gets a small package:** the unit's spec, the contracts it depends on, and the commands to run.
+- **Escalate on evidence.** After two failed rounds of gates, a fresh session one tier up takes over. If premium fails too, the spec is probably unclear and goes to a person.
+- **The gates say when work is done, not the model.** In [one rebuild experiment](https://arxiv.org/pdf/2608.23616), the weaker model built placeholders for six untested pages and reported no ambiguities.
+- **Each unit has a spending limit,** and we track cost per merged unit.
+- **People decide** critical specs, decision records, exceptions and production releases.
+
+**Pair models on evidence, because a second model can also do harm.** In [a 2026 experiment with 116 tasks](https://arxiv.org/abs/2607.21656), a Claude Opus 4.7 review lifted GPT-5.5's pass rate from 72% to 90%. The reverse pairing lowered it: Opus went from 91% to 83% after GPT-5.5's review. Reviewing its own work helped GPT-5.5 and did nothing for Opus.
+
+So a reviewer reports findings with proof and never rewrites the code. Those two models are already superseded, so we test each pairing in our own benchmark.
+
+## Handover to future models
+
+A future model should need nothing but a clean clone. Besides specs, tests and provenance, that takes:
+
+- **A one-command start.** The app runs with test data and no human steps.
+- **A log of what we tried and dropped,** so the next model doesn't try it again.
+- **Realistic data without real people.** Consistent fakes in the shape of the real data also give us inputs for comparing old and new code.
+- **A generated map of units.** One `units.json` lists every unit with its spec, dependencies, users and score.
+- **Thin wrappers around vendors.** Payments, email and model APIs each sit behind our own contract, so one can be replaced alone.
+- **Prompts and recipes in version control,** each with the model it was tuned for.
+- **Instructions that expire.** When a new model arrives, we retest each rule in the assistant instructions and delete those it no longer needs.
+- **Plain formats.** Specs are Markdown, JSON and OpenAPI, never locked in a vendor's tool.
+
+**The test:** give a new model a clean clone and one small feature. Every question it has to ask is a gap in the documentation.
+
+## Where the premise breaks
+
+The idea that specs define the app and code is disposable holds only with limits. These are the ones we accept.
+
+### A written spec isn't the whole app
+
+- **The same spec gives different code each time.** [Böckeler saw this with Tessl](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) and had to make the spec more specific.
+- **Users rely on behaviour nobody wrote down.** Comparing old and new code is how we find it.
+- **Passing the visible tests proves little.** In [a rebuild of an 83-route app](https://arxiv.org/pdf/2608.23616), a strong model's single run passed 20 of 20 visible tests and 0 of 12 held-out ones. The missing routes were never built.
+- **Some things can't be rebuilt:** stored data, migrations already run, and APIs other people call.
+
+### The language matters less, but it still matters
+
+A [November 2026 analysis](https://evilmartians.com/chronicles/type-errors-cost-our-coding-agents-under-one-percent-of-their-time) found agents solved about 65% of tasks in both typed and dynamic languages. Single languages still ranged from 53% for Go to 72% for Rust, with TypeScript at 56%. Its authors warn that each language's score also reflects which projects were tested.
+
+The stronger reason is tooling. Generators, codemods and most gates are written for one language, and each extra language repeats that work. So behaviour specs never mention a language, each organisation picks one default, and a second one needs a decision record.
+
+### A newer model isn't better at everything
+
+Better on average doesn't mean better on this unit. That's why a rebuild has to beat what it replaces. A strong unit that nobody needs to change is left alone.
+
+### The process can outgrow the product
+
+If a spec takes longer to review than the code would, it's too big for its risk level. We cut the spec. The same goes for rules about how a model should work. In [the rebuild experiments](https://arxiv.org/pdf/2608.23616), fixed contracts held up, but step-by-step process rules did worse than one plain prompt on a mid-sized app.
+
+### The evidence is young
+
+The [regeneration case study](https://arxiv.org/abs/2610.17197) covers two modules and one small model. The rebuild report above is one author's work, and the author has withdrawn several of its claims. Nobody has yet shown this working across a large app over years, as far as we found. Try it on one unit first.
+
+## Adoption
+
+Start with one unit, not with a rollout.
+
+1. **Pilot one unit.** Pick a small standard-risk unit with no migrations. Write its spec and acceptance tests, delete `src/` and rebuild it. Done when the rebuild passes held-out tests.
+2. **Put the shape into your template.** Add the unit generator, spec template, `unit.json` and the spec-link check. Done when CI can scaffold a unit with all four.
+3. **Add the missing gates in report mode.** Done after two weeks of numbers.
+4. **Score one existing app.** Read past models from commit history where it names them, and mark the rest unknown. Done when every unit has a score.
+5. **Rebuild the weakest unit** through the six steps above. Done when it has run in production for one release and still scores higher.
+6. **Extend to other projects,** one at a time.
+
+### What each project decides
+
+The rules are the same everywhere. A project's own choices go in one small file at the root of its repo, which is also where its exceptions are visible:
+
+```yaml
+# manifest.yaml
+manifesto: "0.1"             # the version of this document the project follows
+language: typescript
+mutation_floor: { critical: 80, standard: 60 }
+models: shared/models.yaml   # maps premium, standard and economy to models
+gates: shared/gates@1.4.0
+exceptions: []               # each needs an owner, a reason and an end date
+```
+
+This is version 0.1. A project moves to a newer version on purpose, as it would upgrade a dependency.
+
+## Sources
+
+**Read as pages:**
+
+- [Apiiro: LLM-driven development](https://apiiro.com/glossary/llm-driven-development): validate output in CI, watch for drift and unfamiliar dependencies
+- [GitHub: Spec Kit](https://blog.github.com/ai-and-ml/generative-ai/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/): intent as the source of truth; specify, plan, tasks, implement
+- [DeepEval: eval-driven development](https://deepeval.com/blog/eval-driven-development): small, high-quality example sets
+- [Documentation-Driven Development](https://documentationfirst.ai/): the project must be rebuildable from its Markdown files; it doesn't say how to test that
+- [Birgitta Böckeler on Kiro, Spec Kit and Tessl](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html)
+- [Coverage and mutation scores of model-written tests](https://arxiv.org/html/2607.22880v1)
+- [Rebuild Dossier report](https://arxiv.org/pdf/2608.23616)
+- [Evil Martians on typed languages and agents](https://evilmartians.com/chronicles/type-errors-cost-our-coding-agents-under-one-percent-of-their-time)
+- [InfoQ on Agent Trace](https://www.infoq.com/news/2026/02/agent-trace-cursor/)
+
+**Read only as an abstract or search extract:**
+
+- [Regenerative Coding case study](https://arxiv.org/abs/2610.17197)
+- [Cross-model code review](https://arxiv.org/abs/2607.21656)
+- [Blind spots in model-written tests](https://arxiv.org/abs/2610.32548)
+- [Evaluating AGENTS.md](https://www.sri.inf.ethz.ch/publications/gloaguen2026agentsmd)
+- [Google: migrating code with LLMs](https://arxiv.org/abs/2504.09691)
+- [Google: using AI for internal code migrations](https://arxiv.org/pdf/2501.06972)
+- [CodeScene press release on code health](https://tools.prnewswire.com/en-us/live/20813/release/20260128EN71904)

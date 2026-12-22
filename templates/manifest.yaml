@@ -1,0 +1,19 @@
+# Which version of the manifesto this project follows, and its own choices.
+# Put this file at the root of the repository.
+
+manifesto: "0.1"             # the version of MANIFESTO.md the project follows
+language: typescript         # the default; a second language needs a decision record
+
+# Lowest mutation score, in percent, by risk level. Low-risk units have none.
+# These are starting guesses. Raise them as your scores rise.
+mutation_floor: { critical: 80, standard: 60 }
+
+models: shared/models.yaml   # the one file that maps premium, standard and economy to models
+gates: shared/gates@1.4.0    # where the shared checks live, pinned to a version
+
+# Each exception needs all four fields. CI fails after the end date.
+exceptions: []
+#  - rule: 8
+#    owner: jana
+#    reason: The acceptance tests came from the session that wrote the code.
+#    until: 2027-03-31
