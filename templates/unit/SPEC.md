@@ -14,7 +14,9 @@ One or two sentences: who needs this, and what they can do with it.
 ## Requirements
 
 One testable sentence each: when something happens, the system does something.
-Never reuse an ID. Each one needs at least one test in `acceptance/` that names it.
+Name the number, the rounding and what happens exactly at the edge, because
+whoever writes the test sees only this file and the contract. Never reuse an ID.
+Each one needs at least one test in `acceptance/` that names it.
 
 - ABC-1  When …, the system …
 
@@ -31,6 +33,11 @@ Speed, size, rate and cost, as numbers.
 ## Signals
 
 The events and metrics this unit emits. Dashboards depend on these names, so a rebuild keeps them.
+
+## Judged by eye
+
+What no test can check, where to look, and the approved picture to hold it to.
+No IDs here. Delete this section if the unit shows nothing.
 
 ## Not covered
 
