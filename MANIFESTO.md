@@ -17,7 +17,7 @@ We keep the spec and treat the code as replaceable. An app is defined by its req
 9. **Every change records its author.** Model, tool, spec version and date are stored with the unit.
 10. **Every unit has a score.** We spend effort where a weak score meets high impact.
 11. **A new version must beat the old one.** A rebuilt unit ships only if it passes everything the old one passed and scores at least as high.
-12. **Data outlives code.** Migrations and stored records are never regenerated.
+12. **Data outlives code.** Migrations and stored records are never regenerated. What a unit stores, under which name and in what form, is part of what we keep.
 13. **Production writes specs too.** Every incident ends as a new requirement and a test.
 14. **A person approves what tests can't judge.** The brief, the look and one finished example are approved before anything is copied from them.
 
@@ -25,7 +25,7 @@ The rules build on four sources. GitHub's Spec Kit [separates the stable "what" 
 
 We add three things we didn't find there: proof that a rebuild works, a record of which model wrote what, and a way to pick what to rebuild first.
 
-Rule 14 and the sharper wording of rules 4 and 7 come from [our first pilot](reports/2026-12-two-static-sites.md), two websites with 26 units. The rules that had a gate held. The ones without a gate slipped, usually without anybody noticing.
+Rule 14 and the sharper wording of rules 4 and 7 come from [our first pilot](reports/2026-12-two-static-sites.md), two websites with 26 units. The rules that had a gate held. The ones without a gate slipped, usually without anybody noticing. The second half of rule 12 comes from [deleting three of those units](reports/2026-12-three-rebuilds.md): the rebuilt code worked, and couldn't find what visitors had saved.
 
 ### What each goal rests on
 
@@ -70,7 +70,9 @@ flowchart TB
 
 The top band is what we would need to rebuild the app from nothing. Everything below it can be repeated, by any model, as often as it pays off.
 
-The kept part does outlive the code. In [the pilot](reports/2026-12-two-static-sites.md) a redesign removed 27% of the code's lines and 0.2% of the kept ones, and no contract changed. The sessions that did it could see the old code, though. So this shows that specs last, not yet that a rebuild works.
+The kept part does outlive the code. In [the pilot](reports/2026-12-two-static-sites.md) a redesign removed 27% of the code's lines and 0.2% of the kept ones, and no contract changed.
+
+It can also bring the code back, with limits. [Three units were deleted](reports/2026-12-three-rebuilds.md) and written again by sessions that never saw the old code. Every rule that a spec stated came back. What no spec stated didn't: two hints changed, and saved progress was lost.
 
 ## Specs
 
@@ -117,6 +119,9 @@ Let a user who forgot their password get back in without support.
 ## Limits
 Reply within 300 ms for 95% of requests. Five requests per account per hour.
 
+## Stored data
+Table password_resets: user_id, code_hash (SHA-256), expires_at (UTC). A row is deleted after a day.
+
 ## Signals
 password_reset.requested, password_reset.completed, password_reset.refused{reason}
 
@@ -131,6 +136,8 @@ ADR-0012: codes, not links.
 
 - **Name the number, the rounding and the edge.** "About half get through" can't be tested. "Rounded to whole ones, 43 to 57 of a hundred get through" can.
 - **What the test writer has to guess goes back into the spec.** That session reads the spec the way a rebuild will. In the pilot it guessed wherever a spec gave no number, limit or rounding.
+- **Name everything the unit stores:** the place, the name, the form and how long it stays. That covers database tables, files, and what sits in a visitor's browser. One requirement then says that data written by the last version can still be read, and its test starts from a stored example. In our rebuilds a new session picked another name for the same data. Every test passed, and everybody's saved progress was gone.
+- **Name everything other units use.** The contract lists each function and type that is used from outside. In the same rebuilds one contract had left one out.
 - **Say what only eyes can judge.** A section *Judged by eye* says what to look at and which approved picture to hold it to. Its lines have no ID, because no test can cite them.
 
 ### How much spec a unit needs
@@ -152,6 +159,27 @@ The size follows the stakes. When Birgitta Böckeler tried Kiro on a small bug, 
 - **Rebuild drill, monthly.** We delete one unit's `src/` and a fresh session rebuilds it without seeing the old code. Whatever it gets wrong was missing from the spec. The first drill comes early, while there are few units and a gap in the way we write specs is cheap to fix. `manifest.yaml` holds the date of the last one, so CI can ask for the next.
 - **Agents load only the specs they need.** An ETH Zurich study found that always-loaded context files [didn't raise task success and cost over 20% more](https://www.sri.inf.ethz.ch/publications/gloaguen2026agentsmd).
 - **What we learn about a unit goes into its spec.** A note tied to old code is lost when the code is rebuilt.
+
+### One spec, several apps
+
+Two apps that need the same behaviour don't have to share its code. They can share the spec and its acceptance tests, and each proves that its own code passes them.
+
+| What the apps have in common | What they share |
+| --- | --- |
+| The same code, with nothing of the app in it | A package, which is a unit with its own spec |
+| The same behaviour, on data or a stack that each app owns | The spec, the contract and the tests. The code stays in the app |
+| The same wiring or settings | A generator, or a gate that checks them |
+| The same edit in many places | A codemod, and the lint rule it leaves behind |
+| Only the name | Nothing |
+
+Comparing files doesn't answer whether two copies still agree. Most differences between them are there on purpose, and the one that matters looks like the rest. Running one set of tests against both does answer it.
+
+- **The tests reach the unit through a small adapter** that each app writes around its own code. They name no test runner, so every app uses the one it has.
+- **The adapter also writes stored data the way the app's last release did.** That's how a shared test can prove that a new version still reads the old data.
+- **The spec lists what each app decides,** such as the name of a table or the longest time allowed. An app that needs something else asks for a change to the spec, or records an exception.
+- **The version is pinned.** An app takes a new version of a shared spec on purpose, like any dependency.
+
+We tried this once, on [a rate limiter that existed three times](reports/2026-12-three-rebuilds.md#one-spec-against-three-apps).
 
 ## App-level documents
 
@@ -301,11 +329,13 @@ Sorting by age alone would start with the marketing page. Sign-in is three gener
 1. **Strengthen the tests first.** If the mutation score is under the floor for its risk, improve the spec and the acceptance tests while the old code still runs.
 2. **Start fresh.** A new session gets the spec, contract and acceptance tests. It can't see the old `src/`.
 3. **Run every gate.**
-4. **Compare old and new** on the same recorded and generated inputs. Each difference is a bug or a missing requirement.
+4. **Compare old and new** on the same recorded and generated inputs, and open the new version with data that the old one saved. Each difference is a bug or a missing requirement.
 5. **Keep the better one.** The new version ships only if it scores at least as high.
 6. **Release gradually,** with the old version ready to restore for one release.
 
 Step 1 matters most. A 2026 [case study of deleting and rebuilding modules](https://arxiv.org/abs/2610.17197) suggests that what outlives the code is the knowledge its tests exercise.
+
+Step 4 finds what step 1 missed. In [our three rebuilds](reports/2026-12-three-rebuilds.md) every acceptance test passed, and only the comparison showed what was lost.
 
 ## Scoring the code
 
@@ -422,7 +452,7 @@ The idea that specs define the app and code is disposable holds only with limits
 
 ### A written spec isn't the whole app
 
-- **The same spec gives different code each time.** [Böckeler saw this with Tessl](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) and had to make the spec more specific.
+- **The same spec gives different code each time.** [Böckeler saw this with Tessl](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) and had to make the spec more specific. In our rebuilds only 5 to 8% of the new lines also stood in the old code, and there were two to five times as many of them.
 - **Users rely on behaviour nobody wrote down.** Comparing old and new code is how we find it.
 - **Passing the visible tests proves little.** In [a rebuild of an 83-route app](https://arxiv.org/pdf/2608.23616), a strong model's single run passed 20 of 20 visible tests and 0 of 12 held-out ones. The missing routes were never built.
 - **Some things can't be rebuilt:** stored data, migrations already run, and APIs other people call.
@@ -451,13 +481,13 @@ If a spec takes longer to review than the code would, it's too big for its risk 
 
 ### The evidence is young
 
-The [regeneration case study](https://arxiv.org/abs/2610.17197) covers two modules and one small model. The rebuild report above is one author's work, and the author has withdrawn several of its claims. [Our own pilot](reports/2026-12-two-static-sites.md) covers one small project, one model and one day, and never deleted a unit. Nobody has yet shown this working across a large app over years, as far as we found. Try it on one unit first.
+The [regeneration case study](https://arxiv.org/abs/2610.17197) covers two modules and one small model. The rebuild report above is one author's work, and the author has withdrawn several of its claims. [Our own pilot](reports/2026-12-two-static-sites.md) covers one small project, one model and one day. [Our rebuilds](reports/2026-12-three-rebuilds.md) cover three small units of it, none with accounts or a database, and the same model wrote both versions. Nobody has yet shown this working across a large app over years, as far as we found. Try it on one unit first.
 
 ## Adoption
 
 Start with one unit, not with a rollout.
 
-1. **Pilot one unit.** Pick a small standard-risk unit with no migrations. Write its spec and acceptance tests, delete `src/` and rebuild it. Done when the rebuild passes held-out tests. Don't skip this step: our pilot did, and after 26 units it still can't say whether a rebuild works.
+1. **Pilot one unit.** Pick a small standard-risk unit with no migrations. Write its spec and acceptance tests, delete `src/` and rebuild it. Done when the rebuild passes held-out tests. Do this first. Our pilot had 26 units before it deleted one, and by then the same gap, stored data that no spec named, could be in any of them.
 2. **Put the shape into your template.** Add the unit generator, spec template, `unit.json` and the spec-link check. Done when CI can scaffold a unit with all four, and a merge fills in its record.
 3. **Get one finished example approved,** if the product has anything to look at. Done when its pictures are in the look document.
 4. **Add the missing gates in report mode.** List the rules they will cover as exceptions until then. Done after two weeks of numbers.
@@ -471,7 +501,7 @@ The rules are the same everywhere. A project's own choices go in one small file 
 
 ```yaml
 # manifest.yaml
-manifesto: "0.2"             # the version of this document the project follows
+manifesto: "0.3"             # the version of this document the project follows
 language: typescript
 mutation_floor: { critical: 80, standard: 60 }
 models: shared/models.yaml   # maps premium, standard and economy to models
@@ -480,13 +510,14 @@ last_rebuild: null           # unit and date of the last rebuild drill
 exceptions: []               # rules not followed or not checked yet; each needs an owner, a reason and an end date
 ```
 
-This is version 0.2. [The pilot report](reports/2026-12-two-static-sites.md#what-changed-in-version-02) lists what changed and why. Rules keep their numbers, so an exception still points at the right one. A project moves to a newer version on purpose, as it would upgrade a dependency.
+This is version 0.3. The reports say what changed and why: [in 0.2](reports/2026-12-two-static-sites.md#what-changed-in-version-02) and [in 0.3](reports/2026-12-three-rebuilds.md#what-changed-in-version-03). Rules keep their numbers, so an exception still points at the right one. A project moves to a newer version on purpose, as it would upgrade a dependency.
 
 ## Sources
 
 **Our own:**
 
 - [Field report: two static sites](reports/2026-12-two-static-sites.md), December 2026
+- [Field report: three units deleted and rebuilt](reports/2026-12-three-rebuilds.md), December 2026
 
 **Read as pages:**
 

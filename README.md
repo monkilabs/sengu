@@ -8,9 +8,12 @@ It doesn't depend on a company, language, framework or model vendor.
 
 ## Status
 
-Version 0.2, a draft. The thresholds, score weights and priority formula are starting guesses.
+Version 0.3, a draft. The thresholds, score weights and priority formula are starting guesses.
 
-One small project has followed it so far: two websites, 26 units, one day. The [field report](reports/2026-12-two-static-sites.md) says which rules held, which slipped and what 0.2 changed because of it. The central claim, that a unit can be deleted and rebuilt from what is kept, is still untested.
+One small project has followed it so far, two websites with 26 units. It left two field reports:
+
+- [Two static sites](reports/2026-12-two-static-sites.md): which rules held and which slipped.
+- [Three units deleted and rebuilt](reports/2026-12-three-rebuilds.md): the central claim, tried for the first time. Everything the specs stated came back. Saved data, which no spec had named, didn't.
 
 ## Start with one unit
 
