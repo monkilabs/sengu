@@ -2,6 +2,8 @@
 
 The first project to follow the manifesto (version 0.1) from its first commit. It shows that specs and tests outlive the code around them, and that a rule without a gate slips. It doesn't show that a unit can be deleted and rebuilt, because nobody tried.
 
+*Somebody has since: [three of these units were deleted and rebuilt](2026-12-three-rebuilds.md).*
+
 ## What was built
 
 Two interactive websites about science, for curious adults, in two languages. Each chapter is a journey past 3D pictures and ends in a minigame.

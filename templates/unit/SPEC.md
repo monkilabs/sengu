@@ -30,6 +30,14 @@ What must hold for every input. Each line gets a property-based test.
 
 Speed, size, rate and cost, as numbers.
 
+## Stored data
+
+Everything this unit stores: where, under which name, in what form, and for how
+long. A database, a file and a visitor's browser all count. A rebuild that picks
+another name loses the data and still passes every other test, so one requirement
+above says that data from the last version can still be read. Delete this section
+if the unit stores nothing.
+
 ## Signals
 
 The events and metrics this unit emits. Dashboards depend on these names, so a rebuild keeps them.
