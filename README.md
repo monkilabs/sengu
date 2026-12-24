@@ -2,9 +2,46 @@
 
 Keep the spec. Treat the code as something a better model can rebuild.
 
-**[Read the manifesto](MANIFESTO.md).** It has 14 rules, then how to apply them: specs, documents, scaffolding, gates, model provenance, scoring, testing the tests, model tiers and handover. It also says [where the idea breaks](MANIFESTO.md#where-the-premise-breaks).
+**[Read the manifesto](MANIFESTO.md)**, or start with why it exists.
 
-It doesn't depend on a company, language, framework or model vendor.
+## Why we wrote this
+
+Language models write more and more of our software, and new ones keep coming, usually better than the last. A part of an app that an older model wrote badly could be written well today. We want to be able to delete that part and have it built again.
+
+In most projects nobody dares to. The code is the only complete description of what the app does, so deleting it deletes the description too.
+
+### The problem
+
+This was already true when people wrote all the code. Models make it worse, because there is more code and fewer people who remember why it is the way it is.
+
+- **Nobody can tell a decision from a guess.** A line may be there because a customer asked for it, or because a model had to fill a gap. Both look the same a month later.
+- **The request is lost.** What a person asked for stays in a chat that ends. The next session sees only the code and has to work backwards from it.
+- **Models check their own work.** When the same session writes the code and the tests, a mistake in one becomes the expected result in the other. Everything is green.
+- **Each session does it its own way.** The same form, endpoint or folder gets written again and again, a little differently every time.
+- **Nobody knows what to replace first.** There is no record of which model wrote what, or of which parts are weak.
+
+### The idea
+
+Turn it around. The app is defined by what we would need to build it again: its requirements, contracts, acceptance tests, approved look, decisions and data. We keep those and look after them. The code is built from them, and any part of it can go when a better version is ready.
+
+Others have [parts of this](MANIFESTO.md#sources). Spec Kit, eval-driven development and Documentation-Driven Development all put something before the code. We didn't find three things we needed: proof that a rebuild works, a record of which model wrote what, and a way to pick what to rebuild first. So we wrote them down, together with the rules they depend on.
+
+### How it tackles each problem
+
+| Problem | What the manifesto asks for | [Rules](MANIFESTO.md#the-rules) |
+| --- | --- | --- |
+| Nobody can tell a decision from a guess | Each requirement is one sentence with an ID and a test, beside the code it describes. A question nobody has answered blocks the merge | 1, 2 |
+| The request is lost | Specs, decisions, the look and the shape of stored data are files in the repository, and they outlive the code. Every incident adds to them | 3, 6, 12, 13 |
+| Models check their own work | Another session writes the acceptance tests, from the spec and the contract alone. Automated gates stop a merge, and we test the tests | 7, 8 |
+| Each session does it its own way | Generators and codemods do the repeated work. A model writes only the rest | 5 |
+| Nobody knows what to replace first | Every unit records the model that built it and gets a score. Weak code that matters most comes first | 9, 10 |
+| Nobody dares to delete code | We delete a unit on purpose and rebuild it, to see whether the spec was good enough. The new version ships only if it beats the old one | 4, 11 |
+
+It is written for any team that builds software with models. It doesn't depend on a company, language, framework or model vendor.
+
+### What it doesn't solve
+
+Tests can all pass on a product that is wrong. It happened to us, so a person has to approve the look and one finished example before anything is copied from them (rule 14). And some things can't be rebuilt from a spec, above all the data people have already saved. The manifesto has a chapter on [where the idea breaks](MANIFESTO.md#where-the-premise-breaks).
 
 ## Status
 
@@ -26,7 +63,7 @@ One small project has followed it so far, two websites with 26 units. It left tw
 
 | Path | What it is |
 | --- | --- |
-| [`MANIFESTO.md`](MANIFESTO.md) | The rules and how to apply them |
+| [`MANIFESTO.md`](MANIFESTO.md) | The 14 rules and how to apply them: specs, documents, scaffolding, gates, model provenance, scoring, testing the tests, model tiers and handover |
 | [`reports/`](reports/) | What happened when a project followed it |
 | [`templates/manifest.yaml`](templates/manifest.yaml) | A project's version of the manifesto, its choices and its exceptions |
 | [`templates/unit/SPEC.md`](templates/unit/SPEC.md) | The spec of one unit, written by people and models |
