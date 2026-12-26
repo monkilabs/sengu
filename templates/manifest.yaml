@@ -2,10 +2,11 @@
 # Put this file at the root of the repository, and let a person approve every
 # change to it (a code owner rule does that).
 #
-# check.mjs reads last_rebuild and exceptions. The other lines are for your own gates.
+# check.mjs reads code, last_rebuild and exceptions. The other lines are for your own gates.
 
 manifesto: "0.5"             # the version of MANIFESTO.md the project follows
 language: typescript         # the default; a second language needs a decision record
+code: []                     # folders in which every file has to belong to a unit, such as [src, packages]
 
 # Lowest mutation score, in percent. Low-risk units have none.
 # These are starting guesses. Raise them as your scores rise.

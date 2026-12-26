@@ -30,8 +30,10 @@ The size is right when three things are true:
 
 | Word | Meaning here |
 | --- | --- |
+| Risk | What a failure of the unit would cost: critical, standard or low. It decides [how much the unit needs](#how-much-a-unit-needs) |
 | Contract | What a unit offers to others and expects from them: functions, types, addresses |
 | Acceptance test | Checks a requirement through the contract, from outside. It survives a rebuild |
+| Driver | The layer below the acceptance tests. Only it knows which button, address or command to use |
 | Internal test | Checks how the code does it. It's deleted with the code |
 | Held-out test | An acceptance test that whoever writes the code never sees |
 | Gate | A check that can stop a merge: a script or, where no script can judge, a person who has to approve |
@@ -39,6 +41,7 @@ The size is right when three things are true:
 | Generator, codemod | Programs that need no model. One writes new code from a template, the other makes the same edit in many files |
 | Session | One run of a model, with a memory of its own. A fresh one knows only what it's given |
 | Family | All models from one maker |
+| Tier | A class of models: premium, standard or economy |
 
 ## The rules
 
@@ -67,14 +70,14 @@ flowchart TB
     direction LR
     spec["Specs"] ~~~ contract["Contracts"] ~~~ tests["Acceptance tests"] ~~~ look["Approved look"] ~~~ decisions["Decisions"] ~~~ data["Data"]
   end
-  shell["<b>Generate the shell</b><br/>No model involved"]
+  folder["<b>Generate the folder</b><br/>No model involved"]
   code["<b>Write the code</b><br/>A model, in a session of its own"]
   gates["<b>Gates</b><br/>Types, tests, mutation, contracts, budgets"]
   eyes["<b>Use it</b><br/>The running product, from its start page"]
   merge["<b>Merge and record</b><br/>Who built it, in unit.json"]
   prod["<b>Run in production</b><br/>Traces and errors carry the unit's ID"]
   score["<b>Score every unit</b>"]
-  kept -- "new unit" --> shell --> code
+  kept -- "new unit" --> folder --> code
   kept -- "change" --> code
   code --> gates
   gates -- "fail" --> code
@@ -85,7 +88,7 @@ flowchart TB
   prod -- "an incident or a complaint" --> kept
 ```
 
-Any model can repeat everything below the top band. A rebuild brings back only what that band states, so it's worth as much as the specs.
+Any model can repeat everything below the top band. A rebuild brings back only what the top band states, so it's worth as much as the specs.
 
 ## Specs
 
@@ -125,7 +128,7 @@ Let a user who forgot their password get back in without support.
 - PWR-2  When someone asks for a reset, a code of eight digits goes to the email address of that account.
 - PWR-3  The reply is the same whether or not the account exists, and whether or not a limit was reached.
 - PWR-4  With a valid code, the user sets a new password. After that, no other code for the account works.
-- PWR-5  When a code is older than 15 minutes, it is refused.
+- PWR-5  When a code is wrong or older than 15 minutes, it is refused.
 - PWR-6  A code that the last release stored still works.
 
 ## Always true
@@ -134,13 +137,14 @@ Let a user who forgot their password get back in without support.
 ## Limits
 - PWR-7  95% of replies take less than 300 ms.
 - PWR-8  After the fifth request for an address within an hour, no more codes are sent to it.
+- PWR-9  After the fifth wrong code for an account, all codes sent to it so far stop working, and the count starts again.
 
 ## Stored data
-Table password_resets: user_id, code_hash (SHA-256), expires_at (UTC).
-- PWR-9  A row is deleted a day after it expires.
+Table password_resets: user_id, code_hash (SHA-256), wrong_tries, and in UTC created_at, expires_at, used_at.
+- PWR-10  A row is deleted a day after it expires.
 
 ## Signals
-- PWR-10  Each of these is sent when it happens: password_reset.requested, password_reset.completed, password_reset.refused with the reason expired, used or limit.
+- PWR-11  Each of these is sent when it happens: password_reset.requested, password_reset.completed, password_reset.refused with the reason wrong, expired, used or limit.
 
 ## Judged by eye
 The email, on a phone. Approved picture: docs/look/reset-email.png
@@ -159,7 +163,7 @@ ADR-0012: codes, not links.
 - **What the test writer has to guess goes back into the spec.** A rebuild would have to guess it too.
 - **Name everything the unit stores:** the place, the name, the form and how long it stays. Databases, files and a visitor's browser all count. One requirement says that data from the last version can still be read, and its test starts from a stored example. Without it, a rebuild picks another name. Every test passes, and everything people had saved is gone.
 - **Say how a user gets there,** and let one test walk that way from the start page. A direct link proves only that the page exists.
-- **Give an ID to limits, deadlines and signals too.** What has none isn't tested, and a rebuild may lose it.
+- **Give an ID to limits, deadlines and signals too.** What has none isn't tested, and a rebuild may lose it, and dashboards with it.
 - **Say what only eyes can judge,** and which approved picture to hold it to. Those lines have no ID, because no test can cite them.
 
 ### How much a unit needs
@@ -167,11 +171,11 @@ ADR-0012: codes, not links.
 | | Critical | Standard | Low |
 | --- | --- | --- | --- |
 | Applies to | Money, sign-in, personal data | Most units | Static pages, internal tools, wiring |
-| Spec | Full, and a person reads it | Full | A paragraph of purpose |
+| Spec | Full, and a person approves it | Full | A paragraph of purpose |
 | Contract | Yes | Yes | Yes |
 | Acceptance tests | From another family | From another session | None needed |
 | Held-out tests | Always | Before a rebuild | None |
-| Blocking review | Every change, by another family | A change to the contract or the stored data, by another session | None |
+| Blocking review | Every change, by another family, security included | A change to the contract or the stored data, by another session | None |
 | Mutation score, at least | 80% | 60% | No floor |
 
 ### Keeping specs true
@@ -204,7 +208,7 @@ Apps that need the same behaviour don't have to share its code:
 
 When a spec is shared, each app proves with the same tests that its own code is right. Comparing files can't do that, because most differences are there on purpose.
 
-- **Each app writes a small adapter** through which the tests [reach its code](#how-a-test-reaches-the-unit). The adapter also stores data the way the app's last release did, so a shared test can prove that old data is still read.
+- **Each app writes its own driver,** through which the tests [reach its code](#how-a-test-reaches-the-unit). It also stores data the way the app's last release did, so a shared test can prove that old data is still read.
 - **The spec lists what each app decides,** such as the name of a table. An app that needs something else asks for a change to the spec, or records an exception.
 - **The version is pinned,** like any dependency. The app keeps a unit folder of its own, whose `SPEC.md` names the shared spec and its version.
 
@@ -215,7 +219,7 @@ When a spec is shared, each app proves with the same tests that its own code is 
 - **They come from the spec and the contract, not from the code.** Otherwise they record today's bugs as expected behaviour. In [a study of five models](https://arxiv.org/abs/2607.05139), tests written after faulty code caught about 14% of the faults, and tests written from the task about 25%.
 - **Small additions are where this slips.** "It's only one more rule" ends with one session writing both. The mutation score won't show it, because such tests can score as high as separate ones.
 - **A slip can be checked later.** A fresh session writes the unit's rules a second time, from the spec, and both versions run on the same inputs. That works for small units without state.
-- **Held-out tests come from a third session,** and live in another repo that only CI can read. CI reports pass or fail and nothing more, because even an error message can reveal what they look for.
+- **Held-out tests come from a third session,** and live in another repo that only CI can read. CI tells the writer pass or fail and nothing more, because even an error message can reveal what they look for.
 - **Ask for the dull inputs.** Another study found model-written tests covered [null inputs in 35% of the cases that needed them, and negative ones in 24%](https://arxiv.org/html/2610.32548).
 
 ### Testing the tests
@@ -239,7 +243,7 @@ The [gates](#gates) make sure that every requirement has a test, that a test of 
 
 Acceptance tests outlive the code, so they should know little about it. Both rules here come from [AAID](https://dev.to/dawiddahl/aaid-augmented-ai-development-50c9), a workflow by Dawid Dahl that builds on Dave Farley's work.
 
-**Only one layer knows the interface.** The test says what happens, in the words of the spec. A [driver](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-a/docs/aaid-acceptance-testing-workflow.md) below it knows which button, address or command does that. When the interface changes, only the driver changes. It lives in `acceptance/` beside the tests, and the session that writes the tests looks after it.
+**Only one layer knows the interface.** The test says what happens, in the words of the spec. A [driver](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-a/docs/aaid-acceptance-testing-workflow.md) below it knows which button, address or command does that. When the interface changes, only the driver changes. The labels and addresses it uses stand in the spec or the contract, so a rebuild can't rename them. It lives in `acceptance/`, and the session that writes the tests looks after it.
 
 **A test fakes only [what the app doesn't control](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-e/dependencies-and-mocking.md):**
 
@@ -255,7 +259,7 @@ Acceptance tests outlive the code, so they should know little about it. Both rul
 - **Use the running product before the merge,** from the start page, in a real browser or on a real device, on the smallest and largest screens you support. An agent can do this if it looks at pictures of the screen, not only at the page's structure.
 - **Whatever can become a test, does, and for every place.** When a person reports one text that runs into a picture, write a test that measures every screen at every size, and fix what it finds.
 - **Say which code only eyes can check.** Code that draws is the usual case. A coverage number that leaves it out has to say so.
-- **Let a model play the reader** when the question is whether a text explains what it should. It gets a background, reads the text cold and explains it back. What it can't retell, the text doesn't explain. Take a fresh reader for each round and never the author, set a word limit, and stop when a round brings only new questions. More rounds can make a text [worse again](https://arxiv.org/abs/2512.21066). It doesn't replace real users: [simulated ones](https://arxiv.org/abs/2601.17087) fail in other places than people do.
+- **Let a model play the reader** when the question is whether a text explains what it should. It gets a background, reads the text cold and explains it back. What it can't retell, the text doesn't explain. Take a fresh reader for each round and never the author, cap the length of the text, and stop when the readers no longer ask the same questions. More rounds can make a text [worse again](https://arxiv.org/abs/2512.21066). It doesn't replace real users: [simulated ones](https://arxiv.org/abs/2601.17087) fail in other places than people do.
 
 ## Gates
 
@@ -266,16 +270,18 @@ Acceptance tests outlive the code, so they should know little about it. Both rul
 | Neutral specs | A spec names a language, a framework or a model | 3 | A word list |
 | Fails first | The test of a new or changed behaviour already passes on the old code | 2 | A small script |
 | Rebuild drill | There are more than five units, and the last drill is missing or over a month old | 4 | `check.mjs` |
-| Generated files | Rerunning the generator changes them, assistant instructions included | 5, 6 | The generator |
+| Stray code | A file lies in no unit | 4 | `check.mjs`, for the folders that `manifest.yaml` names |
+| Generated files | Rerunning a [generator](#generators) changes a file it owns, assistant instructions included | 5, 6 | The generator |
 | Duplication and dead code | Either one grows | 5, 6 | jscpd, Knip, Vulture |
 | Exceptions | One lacks an owner, a reason or an end date, or is over | 7 | `check.mjs` |
-| Separate writer | One session wrote the code and its acceptance tests. On a critical unit: one family did, or wrote and reviewed it | 8 | `check.mjs`, as far as the record is honest |
-| Provenance | A unit's record is missing, blank, or older than its spec or code | 9 | `check.mjs` |
-| Rebuilt unit | A held-out test fails, or a [part of the score](#the-score) that can be measured before the release is lower than before | 11 | A small script |
+| Separate writer | One session wrote the code and its acceptance tests, or on a critical unit one family did | 8 | `check.mjs`, as far as the record is honest |
+| Review | One that the [risk](#how-much-a-unit-needs) asks for is missing | 8 | `check.mjs` for critical units, a small script for the others |
+| Provenance | A unit's record is missing, blank, or older than its spec, code or acceptance tests | 9 | `check.mjs` |
+| Rebuilt unit | A held-out test fails, or the [score](#the-score) without its production record is lower than the old one's | 11 | A small script |
 | Stored data | Data from the last version can't be read, or an old migration changed | 12 | An acceptance test and a small script |
-| Approval | The brief, the look, an example, a critical spec, a decision record or an exception changes and the named person hasn't approved | 7, 14 | Code owners |
+| Approval | Something that [a person approves](#models-and-people) changes, and the named one hasn't | 7, 14 | Code owners |
 | Rendered result | A changed screen misses a file, hides a control or covers a text at any supported size, or comes without a picture in the pull request | 14 | Playwright at several sizes |
-| Sourced facts | A fact that the product states has no source, or no date on which somebody checked it | 6 | A small script |
+| Sourced facts | A fact that the product states isn't kept as data, with its source and the day somebody checked it | 6 | A small script |
 | Mutation score | Changed code is under the floor for its risk | | StrykerJS, PIT, mutmut, cargo-mutants |
 | End-to-end | An affected flow fails, or no test ran | | Playwright, Cypress |
 | Contract break | A public contract changes incompatibly | | oasdiff, API Extractor, Buf |
@@ -301,7 +307,7 @@ Two rules can't stop a merge, so they're checked elsewhere. The nightly job repo
 
 **A gate has to work, and to help:**
 
-- Each one is tested with a change it must reject. In [one author's rebuild experiments](https://arxiv.org/pdf/2608.23616) the script that enforced a rule crashed on every call, and nothing was enforced until that was found.
+- Each one is tested with a change it must reject. In [another experiment](https://arxiv.org/pdf/2608.23616) the script that enforced a rule crashed on every call, and nothing was enforced until that was found.
 - The message names the rule, the file and what to do, because the reader is usually a model.
 - A finding from an AI review blocks only with proof: a failing test, or the ID of the requirement it breaks.
 - Cheap checks run first: types, lint and spec links on your own machine, and CI once the pull request is marked ready.
@@ -311,14 +317,14 @@ Two rules can't stop a merge, so they're checked elsewhere. The nightly job repo
 
 This is the everyday case. The old code stays and is edited. A new unit goes the same way, once a generator has made its folder.
 
-1. **Spec.** Add or change a requirement. A pure clean-up skips this step and the next, and then the spec, the contract and the acceptance tests stay as they are.
+1. **Spec.** Add or change a requirement, and the contract if others will notice. A pure clean-up skips this step and the next, and then the spec, the contract and the acceptance tests stay as they are.
 2. **Test.** Another session writes the acceptance test from the spec. It has to fail on the old code. On a critical unit, a third one brings the held-out tests up to date.
 3. **Code.** A session edits `src/` until the gates pass. It gets the unit's spec, contract and acceptance tests, the contracts of the units it depends on, the approved look, the decision records and the assistant instructions.
 4. **Review,** if the [risk](#how-much-a-unit-needs) asks for one.
 5. **Use it,** as [what no test sees](#what-no-test-sees) describes.
 6. **Record** who changed it, and merge.
 
-People read the specs of critical units, contracts and pictures. They read code when a gate, a review or an incident points at it.
+People read what they [approve](#models-and-people). They read code only when a gate, a review or an incident points at it.
 
 ## Rebuilding a unit
 
@@ -331,7 +337,7 @@ A unit is rebuilt when its [priority](#what-gets-rebuilt-first) says so, or as a
 5. **Keep the better one.** The old one stays unless the new one is at least as good.
 6. **Release gradually,** with the old version ready to restore for one release.
 
-**The drill** is steps 1 to 4 once a month, on a unit that hasn't had its turn, standard risk first. The new code is thrown away afterwards. What it got wrong was missing from the spec, so a drill that fails has done its job. `manifest.yaml` holds its date and result.
+**The drill** is steps 1 to 4 once a month, on a unit that hasn't had its turn, standard risk first. The new code is thrown away afterwards. Each thing it got wrong is a bug or was missing from the spec, so a drill that fails has done its job. `manifest.yaml` holds its date and result.
 
 ### What gets rebuilt first
 
@@ -341,7 +347,7 @@ The order follows what a failure would cost and how little evidence you have, wi
 \text{priority} = \text{impact} \times \left(1 - \frac{\text{strength}}{100}\right) \times (1 + \text{generations behind})
 ```
 
-Impact is 3 for critical units, 2 for standard and 1 for low. Strength is the [score](#the-score). Generations behind counts how often the model of that tier has been replaced since it built the unit. An unknown model counts as the oldest you know. Four invented units show the effect:
+Impact is 3 for critical units, 2 for standard and 1 for low. Strength is the [score](#the-score). Generations behind counts how many newer models the standard tier, which writes the code, has had since the unit was built. An unknown model counts as the oldest you know. Four invented units show the effect:
 
 | Unit | Impact | Strength | Generations behind | Priority |
 | --- | --- | --- | --- | --- |
@@ -363,6 +369,7 @@ Each unit has a record in `unit.json`. A comment in the code would be wrong afte
   "id": "auth.password-reset",
   "spec": "sha256:9f2c…",
   "code": "sha256:41be…",
+  "tests": "sha256:c07a…",
   "built": { "model": "vendor-a/model-5", "tool": "coding-agent@3.2", "date": "2026-12-22" },
   "changed": { "model": "vendor-a/model-6", "tool": "coding-agent@4.0", "date": "2027-02-03" },
   "acceptance_tests_by": "vendor-b/model-7",
@@ -372,7 +379,9 @@ Each unit has a record in `unit.json`. A comment in the code would be wrong afte
 }
 ```
 
-`check.mjs record` writes everything but the score, once you tell it who did the work. Do that in the pull request, or let a job do it after the merge from the pull request's own commits. Until then `check.mjs --records-after-merge` leaves the record out, and the job runs the full check. It has to exist before the first unit does.
+The three hashes show whether the spec, the code or the acceptance tests have changed since.
+
+`check.mjs record` writes everything but the score, once you tell it who did the work. Do that in the pull request, or let a job do it after the merge from the pull request's own commits. With `--records-after-merge` the script leaves rules 8 and 9 out before the merge, and the job runs the full check after it. Build that job before the first unit.
 
 Commits name the model and the spec too, in trailers such as `AI-Model:` and `Spec:`. They are history and no substitute for the record, because a squash can move them to where Git no longer reads them. If you need to know who wrote which line, there are formats such as [Agent Trace](https://www.infoq.com/news/2026/02/agent-trace-cursor/).
 
@@ -398,24 +407,22 @@ Each part gets 0 to 100, times its weight. The sum is the unit's strength, from 
 ### What production tells you
 
 - Every trace, log line and error carries the unit's ID and the release. A bug then points to a unit, its spec and the model that wrote it.
-- Signal names are part of the spec, so dashboards and alerts survive a rebuild.
 - On critical units, everything that can go wrong in production has a signal.
 
 ## Models and people
 
-Instructions and settings name a tier, never a model: premium, standard or economy. One shared file maps the tiers to models and keeps the history. Only records name a model, and prompts that were tuned for one.
+Instructions and settings name a tier, never a model: premium, standard or economy. One shared file maps the tiers to models and keeps the history. Only a record names a model, and a prompt that was tuned for one.
 
 | Job | Who | Why |
 | --- | --- | --- |
-| Question the brief, write specs, split the work into units, draft the design and decision records | Premium | A mistake here is copied into everything after it |
+| Question the brief, split the work into units, write specs and contracts, draft the design and decision records | Premium | A mistake here is copied into everything after it |
 | Acceptance and held-out tests | Standard; premium on critical units | Needs judgement about the spec, not the code |
 | Implementation | Standard | The spec and the gates carry the difficulty |
 | Boilerplate and bulk edits | No model | Generators and codemods |
 | Unfamiliar failures | Premium | A weaker model may fix the wrong thing |
 | First look at a change, docs, release notes | Economy | High volume, low risk |
-| Blocking review | At least as strong as the writer | A weaker reviewer can make good code worse |
-| Security review of critical units | Premium | The cost of a miss |
-| Approve the brief, the example, critical specs, decision records, exceptions and production releases | A person | Everything after it depends on it |
+| Blocking review | At least as strong as the writer; premium on critical units | A weaker reviewer can make good code worse |
+| Approve the brief, the look, the example, critical specs, decision records, exceptions and production releases | A person | Everything after it depends on it |
 
 - **One, then many.** Once the example is approved, build the others in parallel. If that person wants no interruptions, agree on this one stop.
 - **Contracts first, then parallel work.** Units with agreed contracts and no shared files are built at the same time, each in its own worktree.
@@ -436,7 +443,7 @@ A model may write the same pattern twice. The third time, it writes the generato
 | Improving repos already scaffolded | Versioned migration | `nx migrate`, `copier update` | Handles what the migration couldn't |
 | Code that mirrors a schema | Code generation for types, clients and validators | OpenAPI and GraphQL generators | Nothing |
 
-- **Generated files say so.** A header names the generator and its version. Rerun it; don't edit the output.
+- **A generator owns some files and only starts others.** Types made from a schema are its own: a header names it and its version, and you rerun it instead of editing. A new unit's folder has no header and belongs to the unit from then on.
 - **Every codemod leaves a lint rule behind,** so the old pattern can't return.
 - **Generators are tested like products.** CI scaffolds a sample app and runs every gate on it.
 - **Models and such tools work well together.** Google [recommends combining them](https://arxiv.org/pdf/2501.06972), and put the time for [39 migrations](https://arxiv.org/abs/2504.09691) at about half that of manual work.
@@ -452,15 +459,15 @@ They live in `docs/`. A small project starts with the first four and adds the ot
 | Decision records (ADRs) | What you chose, why, and what you rejected | Never. A new record replaces an old one, so the reasoning survives |
 | Look and voice | Fonts, colours, kinds of pictures and tone, with pictures of the screens a person approved | A person approves something new |
 | Glossary | One name per concept, used in specs, code and UI | A concept is added or renamed |
-| High-level design (HLD) | The parts, how they talk, main flows, outside services | A part or service is added or removed |
-| Low-level design (LLD) | Only what no single unit can tell: the shared data model, rules that must always hold, flows across units | One of those changes, not when a unit is rebuilt |
+| High-level design (HLD) | The parts, how they talk, outside services | A part or service is added or removed |
+| Low-level design (LLD) | Only what no single unit can tell: the shared data model, and rules that must hold across units | One of those changes, not when a unit is rebuilt |
+| Flows, in `flows/` | The way a user takes through several units, as requirements with IDs | A step changes |
 | Quality targets, in `quality-targets.md` | Speed, load, accessibility, uptime and cost, as requirements with IDs. WCAG 2.2 AA is the least for accessibility | A target changes |
 | Data and threat model | Which personal data you hold, who might attack, what stops them | You store new data or open a new way in |
 | Runbooks | How to deploy, roll back and recover | After an incident or an infrastructure change |
 | AI evals | For features that call a model: [about 100 good examples and three to five metrics](https://deepeval.com/blog/eval-driven-development) that match human judgement, and pass marks | A prompt or model changes, or a new failure appears |
 
 - **When documents disagree,** the unit spec wins on behaviour, and the latest decision record wins on technology and structure.
-- **Facts that the product states are data,** each with its source and the day somebody checked it.
 - **Assistant instructions stay short.** Keep one source, and generate the file each assistant reads from it.
 
 ## Handover to future models
@@ -481,17 +488,16 @@ Besides everything above, a future model needs:
 ### A written spec isn't the whole app
 
 - **The same spec gives different code each time.** [Birgitta Böckeler saw this with Tessl](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) and had to make the spec more specific.
-- **Users rely on behaviour nobody wrote down.**
 - **Passing the visible tests proves little.** In [a rebuild of an 83-route app](https://arxiv.org/pdf/2608.23616), a strong model's single run passed 20 of 20 visible tests and 0 of 12 held-out ones. The missing routes were never built.
-- **Some things outlast every rebuild:** stored data, migrations already run, and the contract of an API that others call.
+- **Some things outlast every rebuild:** stored data (rule 12), and the contract of an API that others call.
 
 ### The spec can be right and the product wrong
 
-A spec multiplies whatever the brief says. Every requirement can be met and hundreds of tests can pass, and the person it was built for still says no. No test can miss a rule that nobody wrote. Rules 13 and 14 are there for that, and they need people who use the product and say what they see.
+A spec multiplies whatever the brief says. Every requirement can be met and hundreds of tests can pass, and the person it was built for still says no. No test notices that a rule is missing. Rules 13 and 14 are there for that, and they need people who use the product and say what they see.
 
 ### What you keep isn't small
 
-It can reach half the size of the code, and most of it is acceptance tests. They need the clear names and reviews that any lasting code gets.
+It can reach [half the size of the code](SCENARIOS.md#a-new-look-and-the-specs-didnt-notice), and most of it is acceptance tests. They need the clear names and reviews that any lasting code gets.
 
 ### The language still matters a little
 
@@ -499,7 +505,7 @@ A [November 2026 analysis](https://evilmartians.com/chronicles/type-errors-cost-
 
 ### The process can outgrow the product
 
-If a spec takes longer to review than the code would, it's too big for its risk. Cut it. When Böckeler tried Kiro on a small bug, it [produced four user stories and 16 acceptance criteria](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html). In [one experiment](https://arxiv.org/abs/2611.04383) a module of 239 lines came with 805 lines of supporting records. The same goes for rules about how a model should work. In the rebuild experiments, fixed contracts held up, but step-by-step process rules did worse than one plain prompt on a mid-sized app.
+If a spec takes longer to review than the code would, it's too big for its risk. Cut it. When Böckeler tried Kiro on a small bug, it [produced four user stories and 16 acceptance criteria](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html). In [one experiment](https://arxiv.org/abs/2611.04383) a module of 239 lines came with 805 lines of supporting records. The same goes for rules about how a model should work. In [one author's rebuild experiments](https://arxiv.org/pdf/2608.23616), fixed contracts held up, but step-by-step process rules did worse than one plain prompt on a mid-sized app.
 
 ### The evidence is young
 
@@ -515,7 +521,7 @@ As far as we found, nobody has yet shown this working across a large app over ye
 1. **Try one unit,** as the [README](README.md#start-with-one-unit) describes. Do this first: a gap in the way you write specs ends up in every unit you write before you find it. Done when the rebuild passes tests it never saw.
 2. **Put the shape into your template:** the unit generator, the spec template and `check.mjs`. Done when CI scaffolds a unit, and fails on one with a blank record.
 3. **Get one finished example approved,** if the product has anything to look at. Done when its pictures are in the look document.
-4. **Add the missing gates,** and list their rules as exceptions until then. Done after two weeks of numbers.
+4. **Add the missing gates,** and list each by its name as an exception until it runs. Done after two weeks of numbers.
 5. **Score one existing app.** Its parts need [specs](#getting-a-spec-out-of-existing-code) first, the riskiest ones before the others. Read past models from the commit history where it names them. Done when every unit has a score.
 6. **[Rebuild](#rebuilding-a-unit) the unit with the highest priority.** Done when it has run in production for one release and its whole score is at least as high as before.
 7. **Extend to other projects,** one at a time.

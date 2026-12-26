@@ -125,7 +125,7 @@ At first separate sessions wrote the tests, from specs and contracts alone. They
 
 *Rule 6, and [one spec, several apps](MANIFESTO.md#one-spec-several-apps)*
 
-Three apps each had a rate limiter, and the plan was to move the third onto the code of the other two. We wrote one spec instead, and tests that every app runs through a small adapter. That stopped the plan in time: the third app has a limit of 30 days, and the shared code refuses anything over 24 hours. A paid feature would have broken. The tests also found three real faults in the third app. All three were fixed in its own code.
+Three apps each had a rate limiter, and the plan was to move the third onto the code of the other two. We wrote one spec instead, and tests that every app runs through a small driver of its own. That stopped the plan in time: the third app has a limit of 30 days, and the shared code refuses anything over 24 hours. A paid feature would have broken. The tests also found three real faults in the third app. All three were fixed in its own code.
 
 **What we took from it:** apps that need the same behaviour can share the spec and the tests, and keep their own code. [Report](reports/2026-12-three-rebuilds.md#one-spec-against-three-apps)
 

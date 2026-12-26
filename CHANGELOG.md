@@ -30,7 +30,15 @@ After the comments of several readers. One had followed the work. The others wer
 | The goals stand at the end, as a way to tell [whether it's worth it](MANIFESTO.md#is-it-worth-it) | They came from nowhere, and nobody knew who they were for |
 | The README no longer says that the code is the only complete description of an app | Teams do write things down, and good ones a lot |
 
-**`check.mjs`:** a requirement's test has to be in `acceptance/`, because a rebuild deletes the ones beside the code. It reads flows and quality targets too, and finds an `OPEN:` behind an ID. On critical units it asks for tests and a review from another family. Low-risk units can go without tests. An exception can be for single units, or name a gate that is missing.
+**`check.mjs`:**
+
+- A requirement's test has to be in `acceptance/`, because a rebuild deletes the ones beside the code.
+- It reads flows and quality targets too, and finds an `OPEN:` behind an ID.
+- Every unit needs a known risk. On critical ones it asks for tests and a review from another family, and low ones can go without tests.
+- It finds files that belong to no unit, in the folders that `manifest.yaml` names.
+- The record has a hash of the acceptance tests. When you move up, run `record` once: it adds the hash and keeps the authors.
+- An exception can be for single units, or name a gate that is missing.
+- `--records-after-merge` leaves out rules 8 and 9.
 
 ## 0.4, December 2026
 

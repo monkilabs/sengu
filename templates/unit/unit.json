@@ -2,6 +2,7 @@
   "id": "area.unit-name",
   "spec": null,
   "code": null,
+  "tests": null,
   "built": {
     "model": null,
     "tool": null,

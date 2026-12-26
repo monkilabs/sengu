@@ -7,6 +7,8 @@ depends_on: []            # ids of other units
 
 # Unit name
 
+A low-risk unit needs only the purpose. Delete the rest there.
+
 ## Purpose
 
 One sentence: who needs this, and what they can do with it.
@@ -46,8 +48,8 @@ Everything this unit stores: where, under which name, in what form, and for how
 long. A database, a file and a visitor's browser all count. A rebuild that picks
 another name loses the data and still passes every other test, so one requirement
 above says that data from the last version can still be read. When a row is
-deleted is a requirement too. Migrations go in `migrations/`, beside this file. Delete this section
-if the unit stores nothing.
+deleted is a requirement too. Migrations go in `migrations/`, beside this file.
+Delete this section if the unit stores nothing.
 
 ## Signals
 

@@ -54,7 +54,7 @@ One small project has followed it so far, three websites with 37 units. What hap
 1. Pick a small [unit](MANIFESTO.md#what-a-unit-is) of standard risk with no migrations. Copy [`templates/unit/SPEC.md`](templates/unit/SPEC.md) beside its code and [write the spec](MANIFESTO.md#getting-a-spec-out-of-existing-code) and the contract.
 2. Let one fresh session write the acceptance tests from those two, and another a few held-out tests. Keep the held-out ones somewhere else. All of them have to pass on the old code.
 3. Copy the repository without its history, and delete the unit's code there. Let a fresh session [rebuild it](MANIFESTO.md#rebuilding-a-unit).
-4. Run the held-out tests on the new code, and compare old and new. What's wrong or missing wasn't in the spec.
+4. Run the held-out tests on the new code, and compare old and new. Each difference is a bug or was missing from the spec.
 5. Copy [`templates/manifest.yaml`](templates/manifest.yaml) to the root of your repository and [`templates/check.mjs`](templates/check.mjs) into your CI. `node check.mjs record --model … --tool … --tests-by …` writes who built the unit, and `node check.mjs` checks the rules.
 6. Go on with [Adoption](MANIFESTO.md#adoption).
 

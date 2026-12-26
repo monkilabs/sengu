@@ -52,6 +52,24 @@ test('rule 1: an open question blocks', () => {
   rejects(/Rule 1 .*open question/);
 });
 
+test('rule 4: a unit says which risk it has, in a word that this script knows', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critcal'));
+  rejects(/Rule 4 .*shop\.cart: .*risk/);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART').replace('risk: standard\n', ''));
+  rejects(/Rule 4 .*shop\.cart: .*risk/);
+});
+
+test('rule 4: code that belongs to no unit, in the folders that the manifest names', () => {
+  put('src/lost/helper.ts', 'export {};\n');
+  passes();
+  const text = readFileSync(join(root, 'manifest.yaml'), 'utf8');
+  put('manifest.yaml', `code: [src, apps/web/src]\n${text}`);
+  rejects(/Rule 4 .*src\/lost\/helper\.ts/);
+  put('src/lost/SPEC.md', '---\nid: shop.lost\nrisk: low\n---\n');
+  run('record', ...by.slice(0, 4), 'shop.lost');
+  passes();
+});
+
 test('rule 1: an open question is found behind an ID and in a flow too', () => {
   put('src/cart/SPEC.md', spec('shop.cart', 'CART').replace('When asked, it answers.', 'OPEN: how fast?'));
   rejects(/Rule 1 .*shop\.cart: has an open question/);
@@ -153,6 +171,26 @@ test('rule 8: whoever changes a critical unit last must not share a family with 
   rejects(/Rule 8 .*critical.*acceptance tests/);
 });
 
+test('the record notices when the acceptance tests have changed, and asks again who wrote them', () => {
+  put('src/cart/acceptance/cart.test.ts', "test('CART-1 answers, and quickly', () => {});\n");
+  rejects(/Rule 9 .*acceptance tests/);
+  const { status, text } = run('record', ...by.slice(0, 4), 'shop.cart');
+  assert.equal(status, 1);
+  assert.match(text, /who wrote the acceptance tests of shop\.cart/);
+  run('record', ...by);
+  passes();
+});
+
+test('a record from before the tests were part of it gets them, and keeps its authors', () => {
+  const file = join(root, 'src/cart/unit.json');
+  const { tests, ...old } = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify(old));
+  rejects(/Rule 9 .*acceptance tests/);
+  run('record', '--model', 'other/model', '--tool', 'agent@4');
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { ...old, tests });
+  passes();
+});
+
 test('a review counts for one change only', () => {
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
   run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', '--reviewed-by', 'b/2', 'shop.cart');
@@ -202,7 +240,6 @@ test('rule 9: a record that is missing, blank, or older than the spec or the cod
   put('src/cart/src/cart.ts', 'export const cart = [1];\n');
   rejects(/Rule 9 .*changed since .*code/);
   put('src/cart/src/cart.ts', 'export const cart = [];\n');
-  put('src/cart/acceptance/cart.test.ts', "test('CART-1 answers, in other words', () => {});\n");
   passes();
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '\n## Why\n'));
   rejects(/Rule 9 .*changed since .*spec/);
@@ -213,12 +250,12 @@ test('rule 9: a record that is missing, blank, or older than the spec or the cod
   rejects(/Rule 9 .*no unit\.json/);
 });
 
-test('rule 9 can be left to a job after the merge, and only rule 9', () => {
+test('rules 8 and 9 can be left to a job after the merge, and only those', () => {
   rmSync(join(root, 'src/cart/unit.json'));
   rejects(/Rule 9/);
   const { status, text } = run('--records-after-merge');
   assert.equal(status, 0, text);
-  assert.match(text, /Rule 9 was left out/);
+  assert.match(text, /Rules 8 and 9 were left out/);
   put('src/cart/acceptance/cart.test.ts', '');
   const other = run('--records-after-merge');
   assert.equal(other.status, 1);
