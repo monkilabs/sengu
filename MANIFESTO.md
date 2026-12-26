@@ -411,6 +411,23 @@ We therefore ask six questions, each with its own check:
 
 **Held-out tests live outside the working repo.** CI runs them and reports only pass or fail, because even an error message can reveal what they look for.
 
+### How an acceptance test reaches the unit
+
+An acceptance test outlives the code, so it should know as little about the code as possible. Both rules here come from [AAID](https://dev.to/dawiddahl/aaid-augmented-ai-development-50c9), a workflow by Dawid Dahl that builds on Dave Farley's work.
+
+**Only one layer knows the interface.** The test says what happens, in the words of the spec. A [driver](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-a/docs/aaid-acceptance-testing-workflow.md) below it knows which button, address or command does that. When the interface changes, the driver changes and the test stays. In the pilot most chapter tests, 24 of 29 files, play their game through one shared helper: set a dial, check the answer, ask whether it's won. The [adapter](#one-spec-several-apps) that lets several apps share one spec is the same idea.
+
+**A test fakes only [what the app doesn't control](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-e/dependencies-and-mocking.md).**
+
+| What the unit uses | In an acceptance test |
+| --- | --- |
+| Its own database, cache, queue or files | Real, in a copy made for tests, without real people's data |
+| Another company's service, such as payments, email or a model API | Fake. A small separate check asks the real service now and then whether the fake still answers like it |
+| Another team's service in the same organisation | Fake, and both sides test the contract between them |
+| Time and chance | Set by the test |
+
+A fake database would hide what a rebuild loses most easily, the names and the form of stored data. We haven't tried this table ourselves, because the pilot has no database.
+
 ### What no test sees
 
 In the pilot 840 tests passed while one minigame had lost its pictures and a start button was off the screen. It took opening the product to see it.
@@ -493,7 +510,7 @@ It didn't end with the release. In the next two days the finished units gained 1
 
 ### What we keep isn't small
 
-In the pilot the kept files were half the size of the code, and eight of ten kept lines were acceptance tests. Those tests need the clear names, helpers and reviews that any lasting code gets.
+In the pilot the kept files were half the size of the code, and eight of ten kept lines were acceptance tests. Those tests need the clear names and reviews that any lasting code gets, and [a layer of their own](#how-an-acceptance-test-reaches-the-unit) for whatever touches the interface.
 
 ### The language matters less, but it still matters
 
@@ -568,6 +585,7 @@ This is version 0.4. The reports say what changed and why: [in 0.2](reports/2026
 - [Everything but the software](https://arxiv.org/abs/2611.38898), the first third: an app from 47 issues in five days
 - [Coding before testing](https://arxiv.org/abs/2607.05139): tests written after the code inherit its faults
 - [Agent loops that judge themselves](https://arxiv.org/abs/2607.25152)
+- [AAID: Augmented AI Development](https://dev.to/dawiddahl/aaid-augmented-ai-development-50c9), with its appendices on [acceptance tests](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-a/docs/aaid-acceptance-testing-workflow.md) and [what to fake](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-e/dependencies-and-mocking.md): test-first in small steps, where a person approves every step and understands every line. We take its rules for acceptance tests. Approving every line is for code that is meant to stay
 
 **Read only as an abstract or search extract:**
 
