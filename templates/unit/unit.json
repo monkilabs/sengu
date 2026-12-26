@@ -1,6 +1,7 @@
 {
   "id": "area.unit-name",
   "spec": null,
+  "code": null,
   "built": {
     "model": null,
     "tool": null,
@@ -8,6 +9,7 @@
     "generator": null,
     "edited_by_hand": null
   },
+  "changed": null,
   "acceptance_tests_by": null,
   "strength": null,
   "parts": {
