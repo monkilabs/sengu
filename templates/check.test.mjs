@@ -191,6 +191,67 @@ test('a record from before the tests were part of it gets them, and keeps its au
   passes();
 });
 
+test('who changes only the tests or the spec did not write the code', () => {
+  const file = join(root, 'src/cart/unit.json');
+  const record = () => JSON.parse(readFileSync(file, 'utf8'));
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
+  run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', '--reviewed-by', 'b/2', 'shop.cart');
+  passes();
+  const { built } = record();
+  put('src/cart/acceptance/more.test.ts', "test('CART-1 answers twice', () => {});\n");
+  rejects(/Rule 9 .*acceptance tests/);
+  assert.equal(run('record').status, 1);
+  assert.equal(run('record', '--tests-by', 'b/1', '--reviewed-by', 'c/1').status, 0);
+  assert.deepEqual([record().built, record().changed], [built, null]);
+  passes();
+  put('src/cart/SPEC.md', `${spec('shop.cart', 'CART', '', 'critical')}\nMore words.\n`);
+  assert.equal(run('record', '--reviewed-by', 'c/1').status, 0);
+  assert.deepEqual([record().built, record().changed], [built, null]);
+  passes();
+  put('src/cart/src/cart.ts', 'export const cart = [1];\n');
+  assert.match(run('record').text, /who wrote the code of shop\.cart/);
+});
+
+test('two people count as two makers', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
+  const record = (coder, tester) => run('record', '--model', coder, '--tool', 'editor', '--rebuilt', '--tests-by', tester, '--reviewed-by', tester, 'shop.cart');
+  record('person/jana', 'person/petr');
+  passes();
+  record('person/jana', 'person/jana');
+  rejects(/Rule 8 .*another family/);
+  record('unknown', 'unknown');
+  rejects(/Rule 8 .*another family/);
+});
+
+test('rule 2: only a low-risk unit, or one with a shared spec, can do without requirements', () => {
+  put('src/limits/SPEC.md', '---\nid: shop.limits\nrisk: standard\n---\n');
+  run('record', ...by, 'shop.limits');
+  rejects(/Rule 2 .*shop\.limits: has no requirement/);
+  put('src/limits/SPEC.md', '---\nid: shop.limits\nrisk: standard\nshared: specs/rate-limit@1.2.0\n---\n');
+  run('record', 'shop.limits');
+  passes();
+});
+
+test('in a Git repository only ignored files are left out, whatever their folder is called', () => {
+  const git = (...args) => assert.equal(spawnSync('git', args, { cwd: root }).status, 0);
+  const before = readFileSync(join(root, 'src/cart/unit.json'), 'utf8');
+  put('src/build/lost.ts', 'export {};\n');
+  put('src/cart/dist/cart.js', '// made by a build\n');
+  put('src/cart/src/templates/mail.html', '<p></p>\n');
+  put('src/cart/templates/unit/SPEC.md', spec('area.unit-name', 'ABC'));
+  put('.gitignore', '/src/cart/dist\n');
+  put('manifest.yaml', `code: [src]\n${readFileSync(join(root, 'manifest.yaml'), 'utf8')}`);
+  git('init', '-q');
+  rejects(/Rule 4 .*src\/build\/lost\.ts/);
+  rejects(/Rule 9 .*shop\.cart: has changed .*\(code\)/);
+  rmSync(join(root, 'src/build'), { recursive: true });
+  rmSync(join(root, 'src/cart/src/templates'), { recursive: true });
+  rmSync(join(root, 'src/cart/templates'), { recursive: true });
+  git('add', '-A');
+  assert.match(passes(), /Units: 1\./);
+  assert.equal(readFileSync(join(root, 'src/cart/unit.json'), 'utf8'), before);
+});
+
 test('a review counts for one change only', () => {
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
   run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', '--reviewed-by', 'b/2', 'shop.cart');
@@ -280,6 +341,7 @@ test('the record keeps who built a unit apart from who changed it, and what othe
 });
 
 test('the record asks for what it does not know', () => {
+  put('src/cart/src/cart.ts', 'export const cart = [1];\n');
   assert.equal(run('record', '--model', 'vendor/model-5').status, 1);
   assert.match(run('record', ...by, 'shop.nothing').text, /No unit is called shop\.nothing/);
   rmSync(join(root, 'src/cart/unit.json'));

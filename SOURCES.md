@@ -20,7 +20,7 @@ The rules started from the first four. Spec Kit separates the stable "what" from
 - [Everything but the software](https://arxiv.org/abs/2611.38898), the first third: an app from 47 issues in five days
 - [Coding before testing](https://arxiv.org/abs/2607.05139): tests written after the code inherit its faults
 - [Agent loops that judge themselves](https://arxiv.org/abs/2607.25152)
-- [AAID: Augmented AI Development](https://dev.to/dawiddahl/aaid-augmented-ai-development-50c9), with its appendices on [acceptance tests](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-a/docs/aaid-acceptance-testing-workflow.md) and [what to fake](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-e/dependencies-and-mocking.md): test-first in small steps, where a person approves every step and understands every line. We take its rules for acceptance tests. Approving every line is for code that is meant to stay
+- [AAID: Augmented AI Development](https://dev.to/dawiddahl/aaid-augmented-ai-development-50c9), with its appendices on [acceptance tests](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-a/docs/aaid-acceptance-testing-workflow.md) and [what to fake](https://github.com/dawid-dahl-umain/augmented-ai-development/blob/main/appendices/appendix-e/dependencies-and-mocking.md), by Dawid Dahl, who builds on Dave Farley's work: test-first in small steps, where a person approves every step and understands every line. We take its rules for acceptance tests. Approving every line is for code that is meant to stay
 
 ## Read only as an abstract or a search extract
 

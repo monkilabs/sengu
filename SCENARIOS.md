@@ -73,7 +73,7 @@ A model played an adult who last had physics in high school, read every text col
 
 *Rules 4 and 12*
 
-We deleted the code of three units. Fresh sessions wrote it again from the specs, contracts and tests, in 11 to 45 minutes. Everything the specs stated came back, and every test passed. But the spec had never said under which name a visitor's stars are saved, so the new code picked its own. Everybody's stars would have been gone.
+We deleted the code of three units. Fresh sessions wrote it again from the specs, contracts and tests, in 11 to 45 minutes. Everything the specs stated came back, and every test passed. The new code was also nearly four times as long. But the spec had never said under which name a visitor's stars are saved, so the new code picked its own. Everybody's stars would have been gone.
 
 **What we took from it:** what a unit stores, under which name and in what form, is part of the spec. When old and new are compared, the new version opens data that the old one saved. [Report](reports/2026-12-three-rebuilds.md)
 

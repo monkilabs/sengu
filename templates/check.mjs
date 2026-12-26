@@ -6,20 +6,26 @@
 //   node check.mjs --records-after-merge
 //                                       leaves out rules 8 and 9, for a project where a job writes unit.json
 //                                       after the merge. That job then runs this script without the option
-//   node check.mjs record --model vendor/model-5 --tool agent@3 [--tests-by vendor/model-7] [--reviewed-by vendor/model-6] [--rebuilt] [--date 2026-12-26] [unit.id …]
+//   node check.mjs record [--model vendor/model-5 --tool agent@3] [--tests-by vendor/model-7] [--reviewed-by vendor/model-6] [--rebuilt] [--date 2026-12-26] [unit.id …]
 //                                       writes unit.json for every unit whose spec, code or tests have changed,
 //                                       or for the units you name
 //
+// --model and --tool say who wrote the code. They aren't needed when only the spec or the tests have changed.
 // --tests-by says who wrote the acceptance tests. It has to be said again when they have changed. Write "same session" if it was the session that wrote the code.
 // A low-risk unit without tests doesn't need it. --reviewed-by is for critical units, and counts for this change only.
 //
 // Write models as maker/model, such as vendor/model-5: a critical unit needs its tests and its review from another maker.
-// Without a maker, the part before the first hyphen counts as one.
+// Without a maker, the part before the first hyphen counts as one. Code that a person wrote has the model person/their-name,
+// and two people count as two makers. Code of an author that nobody knows has the model "unknown".
+//
+// In a Git repository it looks at every file that Git doesn't ignore. A SPEC.md under a folder called templates is no unit.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 
-const SKIP = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'templates']);
+/** Outside a Git repository nobody can say which folders are generated, so these are taken to be. */
+const GENERATED = new Set(['node_modules', 'dist', 'build', 'out', 'coverage']);
 const DRILL_DAYS = 31;
 const UNITS_WITHOUT_DRILL = 5;
 const SAME = 'same session';
@@ -36,12 +42,29 @@ const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const hash = (text) => `sha256:${createHash('sha256').update(text).digest('hex').slice(0, 16)}`;
 
 function* walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    if (entry.name.startsWith('.') || SKIP.has(entry.name)) continue;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (GENERATED.has(entry.name)) continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) yield* walk(path);
     else yield path;
   }
+}
+
+function filesOfGit() {
+  try {
+    const list = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 2 ** 28, stdio: ['ignore', 'pipe', 'ignore'] });
+    // A file that was deleted and not committed yet is still in the list, and a submodule is a folder.
+    return list.split('\0').filter(Boolean).map((path) => join(root, path)).filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile());
+  } catch {
+    return null;
+  }
+}
+
+/** Folder by folder, so that a hash doesn't depend on who made the list. */
+function inOrder(a, b) {
+  const [one, two] = [a.split(sep), b.split(sep)];
+  const at = one.findIndex((name, index) => name !== two[index]);
+  return at === -1 ? 0 : two[at] === undefined || one[at] > two[at] ? 1 : -1;
 }
 
 // The few lines of YAML that manifest.yaml uses: plain values, and a list of exceptions.
@@ -72,9 +95,10 @@ function readManifest() {
   return { exceptions, code, lastRebuild: /\d{4}-\d{2}-\d{2}/.exec((blocks.last_rebuild ?? []).join(' ').replace(/#.*/, ''))?.[0] };
 }
 
-const files = [...walk(root)];
+const pathOf = (file) => relative(root, file).split(sep).join('/');
+const files = (filesOfGit() ?? [...walk(root)]).filter((file) => !pathOf(file).split('/').some((name) => name.startsWith('.'))).sort(inOrder);
 const units = files
-  .filter((file) => basename(file) === 'SPEC.md')
+  .filter((file) => basename(file) === 'SPEC.md' && !pathOf(file).split('/').includes('templates'))
   .map((file) => {
     const dir = file.slice(0, -'SPEC.md'.length);
     const spec = read(file);
@@ -83,10 +107,11 @@ const units = files
       spec,
       id: /^id:\s*([^\s#]+)/m.exec(spec)?.[1] ?? relative(root, dir),
       risk: /^risk:\s*(\w+)/m.exec(spec)?.[1],
+      /** Its requirements stand in a spec that several apps share, and are checked there. */
+      shared: /^shared:\s*[^\s#]/m.test(spec),
       ids: [...spec.matchAll(ID)].map((match) => match[1]),
     };
   });
-const pathOf = (file) => relative(root, file).split(sep).join('/');
 const appSpecs = files
   .filter((file) => APP_SPECS.test(pathOf(file)))
   .map((file) => ({ id: pathOf(file), spec: read(file), ids: [...read(file).matchAll(ID)].map((match) => match[1]) }));
@@ -117,6 +142,7 @@ else {
 }
 
 function familyOf(model) {
+  if (model.startsWith('person/')) return model;
   return model.includes('/') ? model.split('/')[0] : model.split('-')[0];
 }
 
@@ -133,39 +159,39 @@ function record(args) {
     console.error(text);
     process.exit(1);
   };
-  if (!options.model || !options.tool) stop('Say who did the work: --model and --tool.');
   const unknown = named.filter((id) => !units.some((unit) => unit.id === id));
   if (unknown.length) stop(`No unit is called ${unknown.join(', ')}.`);
   const chosen = units.filter((unit) =>
     named.length ? named.includes(unit.id) : unit.record?.spec !== unit.specHash || unit.record?.code !== unit.codeHash || unit.record?.tests !== unit.testsHash,
   );
-  // A record from before this script knew the tests keeps its tester.
-  const sameTests = (unit) => unit.record?.tests === undefined || unit.record.tests === unit.testsHash;
+  // A record from before this script knew the tests counts as unchanged.
+  const sameTests = ({ record: old, testsHash }) => old?.tests === undefined || old.tests === testsHash;
+  const isSame = (unit) => unit.record?.spec === unit.specHash && unit.record.code === unit.codeHash && sameTests(unit);
+  const isNew = (unit) => options.rebuilt || !unit.record?.built?.model;
+  // Who changed only the spec or the tests didn't write the code. A unit that is named and hasn't changed gets the author it's given.
+  const isWritten = (unit) => isNew(unit) || unit.record.code !== unit.codeHash || (named.length > 0 && isSame(unit) && options.model !== undefined);
   const testers = (unit) => (unit.risk === 'low' && !unit.tested ? NOBODY : (options['tests-by'] ?? (sameTests(unit) ? unit.record?.acceptance_tests_by : undefined)));
+  const listOf = (some) => some.map((unit) => unit.id).join(', ');
+  const written = chosen.filter(isWritten);
+  if (written.length && !(options.model && options.tool)) stop(`Say who wrote the code of ${listOf(written)}: --model and --tool.`);
   const untested = chosen.filter((unit) => !testers(unit));
-  if (untested.length) stop(`Say who wrote the acceptance tests of ${untested.map((unit) => unit.id).join(', ')}: --tests-by.`);
+  if (untested.length) stop(`Say who wrote the acceptance tests of ${listOf(untested)}: --tests-by.`);
   for (const unit of chosen) {
     const who = { model: options.model, tool: options.tool, date: options.date ?? today };
     const old = unit.record ?? {};
-    if (old.tests === undefined && old.spec === unit.specHash && old.code === unit.codeHash && !options.rebuilt) {
-      writeFileSync(unit.file, `${JSON.stringify({ ...old, tests: unit.testsHash }, null, 2)}\n`);
-      console.log(`${unit.id}: the record knows its tests now`);
-      continue;
-    }
-    const fresh = options.rebuilt || !old.built?.model;
     const next = {
       ...old,
       id: unit.id,
       spec: unit.specHash,
       code: unit.codeHash,
       tests: unit.testsHash,
-      built: fresh ? { ...old.built, ...who } : old.built,
-      changed: fresh ? null : who,
+      built: isNew(unit) ? { ...old.built, ...who } : old.built,
+      changed: isNew(unit) ? null : isWritten(unit) ? who : old.changed,
       acceptance_tests_by: testers(unit),
-      ...(options['reviewed-by'] ? { reviewed_by: options['reviewed-by'] } : 'reviewed_by' in old && { reviewed_by: null }),
+      reviewed_by: options['reviewed-by'] ?? (isSame(unit) && !isWritten(unit) ? old.reviewed_by : 'reviewed_by' in old ? null : undefined),
     };
     writeFileSync(unit.file, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`${unit.id}: ${fresh ? 'built' : 'changed'} by ${who.model}`);
+    console.log(`${unit.id}: ${isNew(unit) ? `built by ${who.model}` : isWritten(unit) ? `changed by ${who.model}` : 'the same code, so its authors stay'}`);
   }
 }
 
@@ -214,6 +240,7 @@ function check(withRecords) {
       // A rebuild deletes the tests beside the code, so they don't count.
       if (!cited.get(id)?.some((file) => file.startsWith(join(unit.dir, 'acceptance') + sep))) report(2, unit.id, `${id} has no test in acceptance/. Name it in the title of one.`);
     }
+    if (!unit.ids.length && !unit.shared && unit.risk !== 'low') report(2, unit.id, 'has no requirement with an ID. Only a low-risk unit can do without.');
     if (!RISKS.includes(unit.risk)) report(4, unit.id, `needs a risk in its SPEC.md: ${RISKS.join(', ')}.`);
     asks(unit.id, unit.spec);
     if (!withRecords) continue;
@@ -236,6 +263,7 @@ function check(withRecords) {
       if (!record.reviewed_by || familyOf(record.reviewed_by) === familyOf(writers.at(-1))) report(8, unit.id, 'is critical, so it needs a review by a model of another family. Name it with --reviewed-by.');
     }
   }
+  // Only an ID with a prefix that some spec uses is surely meant as one: UTF-8 looks like an ID too.
   for (const [id, [file]] of cited) if (!known.has(id)) report(2, pathOf(file), `names ${id}, which no spec has.`);
 
   const age = manifest?.lastRebuild ? Math.floor((Date.parse(today) - Date.parse(manifest.lastRebuild)) / 86_400_000) : Infinity;

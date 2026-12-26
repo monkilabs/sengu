@@ -3,11 +3,12 @@ id: area.unit-name        # stable; tests, traces and unit.json refer to it
 risk: standard            # critical, standard or low
 owner: team-or-person
 depends_on: []            # ids of other units
+# shared: specs/name@1.2.0  # only if the requirements stand in a spec that several apps share
 ---
 
 # Unit name
 
-A low-risk unit needs only the purpose. Delete the rest there.
+A low-risk unit needs only the purpose, and the stored data if it has any. Delete the rest there.
 
 ## Purpose
 
@@ -65,7 +66,7 @@ No IDs here. Delete this section if the unit shows nothing.
 
 ## Not covered
 
-What someone might expect here and won't find.
+What someone might expect here and won't find, also what old code did by accident.
 
 ## Why
 
