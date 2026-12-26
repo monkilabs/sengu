@@ -24,24 +24,24 @@ This was already true when people wrote all the code. Models make it worse, beca
 
 Turn it around. The app is defined by what we would need to build it again: its requirements, contracts, acceptance tests, approved look, decisions and data. We keep those and look after them. The code is built from them, and any part of it can go when a better version is ready.
 
-Others have [parts of this](MANIFESTO.md#sources). Spec Kit, eval-driven development and Documentation-Driven Development all put something before the code. We didn't find three things we needed: proof that a rebuild works, a record of which model wrote what, and a way to pick what to rebuild first. So we wrote them down, together with the rules they depend on.
+Others have [parts of this](SOURCES.md). Spec Kit, eval-driven development and Documentation-Driven Development all put something before the code. We didn't find three things we needed: proof that a rebuild works, a record of which model wrote what, and a way to pick what to rebuild first. So we wrote them down, together with the rules they depend on.
 
 ### How it tackles each problem
 
 | Problem | What the manifesto asks for | [Rules](MANIFESTO.md#the-rules) |
 | --- | --- | --- |
 | Nobody can tell a decision from a guess | Each requirement is one sentence with an ID and a test, beside the code it describes. A question nobody has answered blocks the merge | 1, 2 |
-| The request gets separated from the code | Specs, decisions, the look and the shape of stored data are files in the repository, and they outlive the code. Every incident and every complaint adds to them. The [conversation](MANIFESTO.md#the-conversation-behind-a-change) that led to a change can stay with its commit, as history and not as a second truth | 3, 6, 9, 12, 13 |
+| The request gets separated from the code | Specs, decisions, the look and the shape of stored data are files in the repository, and they outlive the code. Every incident and every complaint adds to them. The [conversation](DIRECTIONS.md#keep-the-conversation-with-the-commit) that led to a change can stay with its commit, as history and not as a second truth | 3, 6, 9, 12, 13 |
 | Models check their own work | Another session writes the acceptance tests, from the spec and the contract alone. Automated gates stop a merge, and we test the tests | 7, 8 |
 | Each session does it its own way | Generators and codemods do the repeated work. A model writes only the rest | 5 |
 | Nobody knows what to replace first | Every unit records the model that built it and gets a score. Weak code that matters most comes first | 9, 10 |
-| Nobody dares to delete code | We delete a unit on purpose and rebuild it, to see whether the spec was good enough. The new version ships only if it beats the old one | 4, 11 |
+| Nobody dares to delete code | We delete a unit on purpose and rebuild it, to see whether the spec was good enough. The new version ships only if it isn't worse than the old one | 4, 11 |
 
 It is written for any team that builds software with models. It doesn't depend on a company, language, framework or model vendor.
 
 ### What it doesn't solve
 
-Tests can all pass on a product that is wrong. That's why a person has to approve one finished example, its look and its content, before anything is copied from it (rule 14). And some things can't be rebuilt from a spec, above all the data people have already saved. The manifesto has a chapter on [where the idea breaks](MANIFESTO.md#where-the-premise-breaks).
+Tests can all pass on a product that is wrong. That's why a person has to approve one finished example, its look and its content, before anything is copied from it (rule 14). And some things can't be rebuilt from a spec, above all the data people have already saved. The manifesto has a chapter on [where the idea breaks](MANIFESTO.md#where-the-idea-breaks).
 
 ## Status
 
@@ -51,25 +51,24 @@ One small project has followed it so far, three websites with 37 units. What hap
 
 ## Start with one unit
 
-1. Copy [`templates/manifest.yaml`](templates/manifest.yaml) to the root of your repository and fill it in.
-2. Pick a small [unit](MANIFESTO.md#what-a-unit-is) with no migrations. Copy [`templates/unit/SPEC.md`](templates/unit/SPEC.md) beside its code and write the spec.
-3. Add a contract and acceptance tests. Then delete the code and have a fresh session rebuild it.
-4. Copy [`templates/check.mjs`](templates/check.mjs) and run it in CI. `node check.mjs record` writes who built the unit, and `node check.mjs` fails when a requirement has no test or a record is blank or out of date.
-5. If the rebuild passes tests it never saw, go on with [Adoption](MANIFESTO.md#adoption). If it doesn't, the spec was missing something.
+1. Pick a small [unit](MANIFESTO.md#what-a-unit-is) of standard risk with no migrations. Copy [`templates/unit/SPEC.md`](templates/unit/SPEC.md) beside its code and [write the spec](MANIFESTO.md#getting-a-spec-out-of-existing-code) and the contract.
+2. Let one fresh session write the acceptance tests from those two, and another a few held-out tests. Keep the held-out ones somewhere else. All of them have to pass on the old code.
+3. Copy the repository without its history, and delete the unit's code there. Let a fresh session [rebuild it](MANIFESTO.md#rebuilding-a-unit).
+4. Run the held-out tests on the new code, and compare old and new. What's wrong or missing wasn't in the spec.
+5. Copy [`templates/manifest.yaml`](templates/manifest.yaml) to the root of your repository and [`templates/check.mjs`](templates/check.mjs) into your CI. `node check.mjs record --model … --tool … --tests-by …` writes who built the unit, and `node check.mjs` checks the rules.
+6. Go on with [Adoption](MANIFESTO.md#adoption).
 
 ## What's here
 
 | Path | What it is |
 | --- | --- |
-| [`MANIFESTO.md`](MANIFESTO.md) | What we want, what a unit is, the 14 rules and how to apply them: specs, documents, scaffolding, gates, model provenance, scoring, testing the tests, model tiers and handover |
-| [`SCENARIOS.md`](SCENARIOS.md) | Real-life scenarios: short stories of what happened, and which rule each one is about |
-| [`DIRECTIONS.md`](DIRECTIONS.md) | Ideas that nobody has tried yet, such as keeping the conversation with each commit |
-| [`reports/`](reports/) | The field reports behind the scenarios, with all numbers |
+| [`MANIFESTO.md`](MANIFESTO.md) | What a unit is, the 14 rules, and how to follow them |
+| [`SCENARIOS.md`](SCENARIOS.md) | Short stories of what happened, and which rule each one is about |
+| [`DIRECTIONS.md`](DIRECTIONS.md) | Ideas that we haven't tried, such as keeping the conversation with each commit |
+| [`templates/`](templates/) | The spec and the record of a unit, a project's [`manifest.yaml`](templates/manifest.yaml), and [`check.mjs`](templates/check.mjs). That script checks rules 2, 4, 8 and 9, open questions and exceptions. It needs Node 22 or newer and nothing else |
+| [`reports/`](reports/) | The field reports behind the stories, with all numbers |
+| [`SOURCES.md`](SOURCES.md) | What others wrote, and how closely we read it |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed from version to version, and why |
-| [`templates/manifest.yaml`](templates/manifest.yaml) | A project's version of the manifesto, its choices and its exceptions |
-| [`templates/unit/SPEC.md`](templates/unit/SPEC.md) | The spec of one unit, written by people and models |
-| [`templates/unit/unit.json`](templates/unit/unit.json) | Who built the unit and how it scores. This is the shape: a tool writes the file, such as `check.mjs record`, so don't copy it blank |
-| [`templates/check.mjs`](templates/check.mjs) | Checks what a machine can check: rules 1, 2, 4, 8 and 9, and the exceptions. For Node 22 or newer, no dependencies. Its tests are in [`check.test.mjs`](templates/check.test.mjs) |
 
 ## Contributing
 

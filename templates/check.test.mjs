@@ -52,13 +52,35 @@ test('rule 1: an open question blocks', () => {
   rejects(/Rule 1 .*open question/);
 });
 
+test('rule 1: an open question is found behind an ID and in a flow too', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART').replace('When asked, it answers.', 'OPEN: how fast?'));
+  rejects(/Rule 1 .*shop\.cart: has an open question/);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART'));
+  put('docs/flows/order.md', '# Order\n\nOPEN: who pays?\n');
+  rejects(/Rule 1 .*order\.md: has an open question/);
+});
+
 test('rule 2: a requirement without a test, a test without a requirement, an ID used twice', () => {
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-A1  Never negative.\n'));
-  rejects(/Rule 2 .*CART-A1 has no test/);
+  rejects(/Rule 2 .*CART-A1 has no test in acceptance/);
   put('src/cart/acceptance/cart.test.ts', "test('CART-1 and CART-9', () => {});\n");
   rejects(/Rule 2 .*names CART-9/);
   put('src/other/SPEC.md', spec('shop.other', 'CART'));
   rejects(/Rule 2 .*uses CART-1/);
+});
+
+test('rule 2: only a test in acceptance/ counts, because a rebuild deletes the ones in src/', () => {
+  put('src/cart/acceptance/cart.test.ts', '');
+  put('src/cart/src/cart.test.ts', "test('CART-1 answers', () => {});\n");
+  rejects(/Rule 2 .*CART-1 has no test/);
+});
+
+test('rule 2: a flow and the quality targets have IDs too, and their tests can be anywhere', () => {
+  put('docs/flows/order.md', '# Order\n\n- ORDER-1  From the basket to the receipt.\n');
+  put('docs/quality-targets.md', '- SPEED-1  Pages load in two seconds.\n');
+  rejects(/Rule 2 .*order\.md: ORDER-1 has no test/);
+  put('e2e/order.spec.ts', "test('ORDER-1 and SPEED-1', () => {});\n");
+  passes();
 });
 
 test('rule 4: no rebuild with more than five units, or an old one', () => {
@@ -106,10 +128,73 @@ test('rule 8: tests from the same session, unless the unit is low risk or an exc
   passes();
 });
 
-test('rule 8: on a critical unit the same model is not enough', () => {
+test('rule 8: a critical unit needs tests from another family', () => {
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
-  run('record', ...by.slice(0, 4), '--tests-by', 'vendor/model-5');
-  rejects(/Rule 8 .*critical/);
+  for (const [coder, tester] of [['vendor/model-5', 'vendor/model-5'], ['vendor/model-5', 'vendor/model-6'], ['claude-opus-5', 'claude-sonnet-5']]) {
+    run('record', '--model', coder, '--tool', 'agent@3', '--rebuilt', '--tests-by', tester, '--reviewed-by', 'third/model', 'shop.cart');
+    rejects(/Rule 8 .*critical.*another family/);
+  }
+  for (const [coder, tester] of [['vendor/model-5', 'other/model-5'], ['claude-opus-5', 'gpt-6']]) {
+    run('record', '--model', coder, '--tool', 'agent@3', '--rebuilt', '--tests-by', tester, '--reviewed-by', tester, 'shop.cart');
+    passes();
+  }
+});
+
+test('rule 8: whoever changes a critical unit last must not share a family with its tester or its reviewer', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
+  run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', 'shop.cart');
+  rejects(/Rule 8 .*critical.*review/);
+  run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', '--reviewed-by', 'a/2', 'shop.cart');
+  rejects(/Rule 8 .*critical.*review/);
+  run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', '--reviewed-by', 'b/2', 'shop.cart');
+  passes();
+  put('src/cart/src/cart.ts', 'export const cart = [2];\n');
+  run('record', '--model', 'b/1', '--tool', 'agent@3', '--reviewed-by', 'a/1', 'shop.cart');
+  rejects(/Rule 8 .*critical.*acceptance tests/);
+});
+
+test('a review counts for one change only', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
+  run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', '--reviewed-by', 'b/2', 'shop.cart');
+  put('src/cart/src/cart.ts', 'export const cart = [2];\n');
+  run('record', '--model', 'a/1', '--tool', 'agent@3', 'shop.cart');
+  rejects(/Rule 8 .*critical.*review/);
+});
+
+test('a low-risk unit needs no requirements, no tests and nobody who wrote them', () => {
+  put('src/page/SPEC.md', '---\nid: shop.page\nrisk: low\n---\n\n## Purpose\n\nSays who we are.\n');
+  put('src/page/src/page.ts', '1;\n');
+  assert.equal(run('record', ...by.slice(0, 4), 'shop.page').status, 0);
+  assert.equal(JSON.parse(readFileSync(join(root, 'src/page/unit.json'), 'utf8')).acceptance_tests_by, 'none');
+  passes();
+});
+
+test('rule 7: a gate that is missing is listed by its name, and excuses nothing that this script finds', () => {
+  const gate = `\n  - gate: Fails first\n    owner: jana\n    reason: Nobody has built it.\n    until: ${day(30)}`;
+  manifest(gate);
+  passes();
+  put('src/cart/acceptance/cart.test.ts', '');
+  rejects(/Rule 2/);
+  manifest(gate.replace(/until.*/, `until: ${day(-1)}`));
+  rejects(/Rule 7 .*Fails first/);
+  manifest('\n  - owner: jana\n    reason: Why?\n    until: 2099-01-01');
+  rejects(/Rule 7 .*no rule or gate/);
+});
+
+test('rule 7: an exception can name the units it is for, and excuses no other', () => {
+  put('src/other/SPEC.md', spec('shop.other', 'OTHER'));
+  put('src/other/acceptance/o.test.ts', "test('OTHER-1', () => {});\n");
+  run('record', ...by.slice(0, 4), '--tests-by', 'same session', 'shop.cart', 'shop.other');
+  manifest(`${exception(8, day(30))}\n    units: [shop.cart]`);
+  rejects(/Rule 8 .*shop\.other/);
+  assert.doesNotMatch(run().text, /shop\.cart/);
+  manifest(`${exception(8, day(30))}\n    units: [shop.cart, shop.other]`);
+  passes();
+});
+
+test('a migration is kept, so it is no part of the code that a record describes', () => {
+  put('src/cart/migrations/0001.sql', 'create table cart ();\n');
+  passes();
 });
 
 test('rule 9: a record that is missing, blank, or older than the spec or the code', () => {

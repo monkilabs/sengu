@@ -4,9 +4,9 @@ Ideas that we believe in and haven't tried. None of them is a rule of [the manif
 
 ## Keep the conversation with the commit
 
-*Belongs to [the conversation behind a change](MANIFESTO.md#the-conversation-behind-a-change).*
+*Belongs to [who built it](MANIFESTO.md#who-built-it), which says that a conversation is history and the spec the only truth.*
 
-Every commit carries the conversation that led to it. Whoever wonders why a line is there can read what was asked, what was answered and what was turned down. The spec stays the only truth, and the conversation is the history beside it.
+Every commit carries the conversation that led to it. Whoever wonders why a line is there can read what was asked, what was answered and what was turned down. Nobody edits a conversation later, and no session takes orders from it.
 
 | Where it's kept | Good | Watch out |
 | --- | --- | --- |

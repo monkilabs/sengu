@@ -37,7 +37,7 @@ Two days later the same person asked why a famous invention had been so hard. Th
 
 ### 840 tests and a missing picture
 
-*Rule 7, and [what no test sees](MANIFESTO.md#what-no-test-sees)*
+*[What no test sees](MANIFESTO.md#what-no-test-sees)*
 
 840 tests passed. Opened in a real browser, one minigame had no pictures, and a long title had pushed the start button off a laptop screen. An earlier change had deleted the pictures, and no test asked whether they loaded.
 
@@ -61,7 +61,7 @@ The person sent five pictures of text that ran into illustrations. Fixing five p
 
 ### A model that read 126 texts
 
-*[A model as the reader](MANIFESTO.md#a-model-as-the-reader)*
+*[What no test sees](MANIFESTO.md#what-no-test-sees)*
 
 A model played an adult who last had physics in high school, read every text cold and explained it back. At first it understood 31 of 126 and got lost in 8. After four rewrites it was 121 and none. It found real contradictions. It also never ran out of questions, one reader judged an old build, and none of them noticed that a section was hard to find.
 

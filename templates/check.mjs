@@ -5,12 +5,16 @@
 //   node check.mjs                      checks everything, and exits with 1 on a problem
 //   node check.mjs --records-after-merge
 //                                       leaves out rule 9, for a project where a job writes unit.json after
-//                                       the merge. That job needs a check of its own for records that stay blank
-//   node check.mjs record --model vendor/model-5 --tool agent@3 [--tests-by vendor/model-7] [--rebuilt] [--date 2026-12-26] [unit.id …]
+//                                       the merge. That job then runs this script without the option
+//   node check.mjs record --model vendor/model-5 --tool agent@3 [--tests-by vendor/model-7] [--reviewed-by vendor/model-6] [--rebuilt] [--date 2026-12-26] [unit.id …]
 //                                       writes unit.json for every unit whose spec or code has changed,
 //                                       or for the units you name
 //
 // --tests-by says who wrote the acceptance tests. Write "same session" if it was the session that wrote the code.
+// A low-risk unit without tests doesn't need it. --reviewed-by is for critical units, and counts for this change only.
+//
+// Write models as maker/model, such as vendor/model-5: a critical unit needs its tests and its review from another maker.
+// Without a maker, the part before the first hyphen counts as one.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
@@ -19,6 +23,11 @@ const SKIP = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'templ
 const DRILL_DAYS = 31;
 const UNITS_WITHOUT_DRILL = 5;
 const SAME = 'same session';
+const NOBODY = 'none';
+/** Specs that belong to no unit. Their tests can be anywhere. */
+const APP_SPECS = /^docs\/(flows\/.+|quality-targets)\.md$/;
+const ID = /^- ([A-Z][A-Z0-9]*-A?\d+)\b/gm;
+const OPEN = /^\s*(-\s+)?([A-Z][A-Z0-9]*-A?\d+\s+)?OPEN:/m;
 
 const root = process.cwd();
 const today = new Date().toISOString().slice(0, 10);
@@ -49,7 +58,7 @@ function readManifest() {
   const exceptions = [];
   let field = null;
   for (const line of (blocks.exceptions ?? []).slice(1)) {
-    const entry = /^\s*(-\s+)?(rule|owner|reason|until):\s*(.*)$/.exec(line);
+    const entry = /^\s*(-\s+)?(rule|gate|owner|reason|until|units):\s*(.*)$/.exec(line);
     if (entry) {
       if (entry[1]) exceptions.push({});
       if (!exceptions.length) continue;
@@ -57,6 +66,7 @@ function readManifest() {
       exceptions.at(-1)[field] = entry[3].replace(/^[>|]-?$/, '').replace(/\s+#.*$/, '').replace(/^(["'])(.*)\1$/, '$2');
     } else if (field) exceptions.at(-1)[field] = `${exceptions.at(-1)[field]} ${line.trim()}`.trim();
   }
+  for (const exception of exceptions) exception.units = exception.units?.match(/[\w./-]+/g);
   return { exceptions, lastRebuild: /\d{4}-\d{2}-\d{2}/.exec((blocks.last_rebuild ?? []).join(' ').replace(/#.*/, ''))?.[0] };
 }
 
@@ -71,20 +81,25 @@ const units = files
       spec,
       id: /^id:\s*([^\s#]+)/m.exec(spec)?.[1] ?? relative(root, dir),
       risk: /^risk:\s*(\w+)/m.exec(spec)?.[1],
-      ids: [...spec.matchAll(/^- ([A-Z][A-Z0-9]*-A?\d+)\b/gm)].map((match) => match[1]),
+      ids: [...spec.matchAll(ID)].map((match) => match[1]),
     };
   });
+const pathOf = (file) => relative(root, file).split(sep).join('/');
+const appSpecs = files
+  .filter((file) => APP_SPECS.test(pathOf(file)))
+  .map((file) => ({ id: pathOf(file), spec: read(file), ids: [...read(file).matchAll(ID)].map((match) => match[1]) }));
 for (const unit of units) {
   // Everything in the folder that a rebuild may replace, without the units inside it.
   const code = files.filter(
     (file) =>
       file.startsWith(unit.dir) &&
       !units.some((other) => other !== unit && other.dir.startsWith(unit.dir) && file.startsWith(other.dir)) &&
-      !/^(SPEC\.md|unit\.json|contract\..*|acceptance[\\/].*)$/.test(file.slice(unit.dir.length)),
+      !/^(SPEC\.md|unit\.json|contract\..*|(acceptance|migrations)[\\/].*)$/.test(file.slice(unit.dir.length)),
   );
   unit.specHash = hash(unit.spec);
   unit.codeHash = hash(code.map((file) => `${file.slice(unit.dir.length).replaceAll(sep, '/')}\n${hash(readFileSync(file))}`).join('\n'));
   unit.file = join(unit.dir, 'unit.json');
+  unit.tested = files.some((file) => file.startsWith(join(unit.dir, 'acceptance') + sep));
   unit.record = existsSync(unit.file) ? JSON.parse(read(unit.file)) : null;
 }
 
@@ -94,6 +109,10 @@ else if (command === undefined || (command === '--records-after-merge' && !rest.
 else {
   console.error(`Unknown: ${process.argv.slice(2).join(' ')}. The first lines of this script say what it takes.`);
   process.exit(1);
+}
+
+function familyOf(model) {
+  return model.includes('/') ? model.split('/')[0] : model.split('-')[0];
 }
 
 function record(args) {
@@ -115,7 +134,8 @@ function record(args) {
   const chosen = units.filter((unit) =>
     named.length ? named.includes(unit.id) : unit.record?.spec !== unit.specHash || unit.record?.code !== unit.codeHash,
   );
-  const untested = chosen.filter((unit) => !options['tests-by'] && !unit.record?.acceptance_tests_by);
+  const testers = (unit) => (unit.risk === 'low' && !unit.tested ? NOBODY : (options['tests-by'] ?? unit.record?.acceptance_tests_by));
+  const untested = chosen.filter((unit) => !testers(unit));
   if (untested.length) stop(`Say who wrote the acceptance tests of ${untested.map((unit) => unit.id).join(', ')}: --tests-by.`);
   for (const unit of chosen) {
     const who = { model: options.model, tool: options.tool, date: options.date ?? today };
@@ -128,7 +148,8 @@ function record(args) {
       code: unit.codeHash,
       built: fresh ? { ...old.built, ...who } : old.built,
       changed: fresh ? null : who,
-      acceptance_tests_by: options['tests-by'] ?? old.acceptance_tests_by,
+      acceptance_tests_by: testers(unit),
+      ...(options['reviewed-by'] ? { reviewed_by: options['reviewed-by'] } : 'reviewed_by' in old && { reviewed_by: null }),
     };
     writeFileSync(unit.file, `${JSON.stringify(next, null, 2)}\n`);
     console.log(`${unit.id}: ${fresh ? 'built' : 'changed'} by ${who.model}`);
@@ -142,28 +163,38 @@ function check(withRecords) {
   if (!manifest) report(7, 'manifest.yaml', 'is missing. Copy it from templates/manifest.yaml.');
 
   for (const [index, exception] of (manifest?.exceptions ?? []).entries()) {
-    const missing = ['rule', 'owner', 'reason', 'until'].filter((name) => !exception[name]);
+    const missing = ['owner', 'reason', 'until'].filter((name) => !exception[name]);
+    if (!exception.rule && !exception.gate) missing.unshift('rule or gate');
     const where = `manifest.yaml, exception ${index + 1}`;
     if (missing.length) report(7, where, `has no ${missing.join(', ')}.`);
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(exception.until)) report(7, where, 'needs an end date such as 2027-03-31.');
-    else if (exception.until < today) report(7, where, `ended on ${exception.until}. Follow rule ${exception.rule}, or agree on a new date.`);
+    else if (exception.until < today) report(7, where, `ended on ${exception.until}. ${exception.rule ? `Follow rule ${exception.rule}` : `Build the gate "${exception.gate}"`}, or agree on a new date.`);
   }
 
   const cited = new Map();
-  const prefixes = new Set(units.flatMap((unit) => unit.ids.map((id) => id.split('-')[0])));
+  const prefixes = new Set([...units, ...appSpecs].flatMap(({ ids }) => ids.map((id) => id.split('-')[0])));
   for (const file of files) {
-    const path = relative(root, file).split(sep);
-    if (!path.includes('acceptance') && !/[._](test|spec)\.\w+$|^test_/.test(basename(file))) continue;
-    for (const [id, prefix] of read(file).matchAll(/\b([A-Z][A-Z0-9]*)-A?\d+\b/g)) if (prefixes.has(prefix)) cited.set(id, path.join('/'));
+    if (!pathOf(file).split('/').includes('acceptance') && !/[._](test|spec)\.\w+$|^test_/.test(basename(file))) continue;
+    for (const [id, prefix] of read(file).matchAll(/\b([A-Z][A-Z0-9]*)-A?\d+\b/g)) if (prefixes.has(prefix)) cited.set(id, [...(cited.get(id) ?? []), file]);
   }
   const known = new Map();
+  const asks = (where, text) => OPEN.test(text) && report(1, where, 'has an open question. Ask a person, and write the answer into the spec.');
+  for (const { id: spec, spec: text, ids } of appSpecs) {
+    asks(spec, text);
+    for (const id of ids) {
+      if (known.has(id)) report(2, spec, `uses ${id}, which ${known.get(id)} has already.`);
+      known.set(id, spec);
+      if (!cited.has(id)) report(2, spec, `${id} has no test. Name it in the title of one.`);
+    }
+  }
   for (const unit of units) {
     for (const id of unit.ids) {
       if (known.has(id)) report(2, unit.id, `uses ${id}, which ${known.get(id)} has already.`);
       known.set(id, unit.id);
-      if (!cited.has(id)) report(2, unit.id, `${id} has no test. Name it in the title of one.`);
+      // A rebuild deletes the tests beside the code, so they don't count.
+      if (!cited.get(id)?.some((file) => file.startsWith(join(unit.dir, 'acceptance') + sep))) report(2, unit.id, `${id} has no test in acceptance/. Name it in the title of one.`);
     }
-    if (/^\s*(-\s+)?OPEN:/m.test(unit.spec)) report(1, unit.id, 'has an open question. Ask a person, and write the answer into the spec.');
+    asks(unit.id, unit.spec);
 
     const { record } = unit;
     const blank = ['spec', 'code', 'acceptance_tests_by'].filter((name) => !record?.[name]);
@@ -177,17 +208,23 @@ function check(withRecords) {
 
     const tester = record?.acceptance_tests_by;
     if (tester === SAME && unit.risk !== 'low') report(8, unit.id, 'was tested by the session that wrote its code.');
-    if (unit.risk === 'critical' && tester && tester === record.built?.model) report(8, unit.id, 'is critical, so another model has to write its acceptance tests.');
+    // Whoever built it and whoever changed it last both wrote its code.
+    const writers = [record?.built?.model, record?.changed?.model].filter(Boolean);
+    if (unit.risk === 'critical' && writers.length) {
+      const related = (model) => writers.some((writer) => familyOf(writer) === familyOf(model));
+      if (tester && tester !== SAME && related(tester)) report(8, unit.id, 'is critical, so a model of another family has to write its acceptance tests.');
+      if (!record.reviewed_by || familyOf(record.reviewed_by) === familyOf(writers.at(-1))) report(8, unit.id, 'is critical, so it needs a review by a model of another family. Name it with --reviewed-by.');
+    }
   }
-  for (const [id, file] of cited) if (!known.has(id)) report(2, file, `names ${id}, which no spec has.`);
+  for (const [id, [file]] of cited) if (!known.has(id)) report(2, pathOf(file), `names ${id}, which no spec has.`);
 
   const age = manifest?.lastRebuild ? Math.floor((Date.parse(today) - Date.parse(manifest.lastRebuild)) / 86_400_000) : Infinity;
+  // One that failed counts too: finding holes is what it's for.
   if (manifest && age > DRILL_DAYS && units.length > UNITS_WITHOUT_DRILL)
     report(4, 'manifest.yaml', `${manifest.lastRebuild ? `The last rebuild was ${age} days ago` : `There are ${units.length} units and none was ever rebuilt`}. Delete one unit's code and rebuild it.`);
 
-  const excused = new Set((manifest?.exceptions ?? []).filter((entry) => entry.until >= today).map((entry) => String(entry.rule)));
-  excused.delete('7');
-  const open = problems.filter((problem) => !excused.has(String(problem.rule)));
+  const running = (manifest?.exceptions ?? []).filter((entry) => entry.until >= today && String(entry.rule) !== '7');
+  const open = problems.filter(({ rule, where }) => !running.some((entry) => String(entry.rule) === String(rule) && (!entry.units || entry.units.includes(where))));
   for (const { rule, where, text } of open) console.error(`Rule ${rule}  ${where}: ${text}`);
   const waived = problems.length - open.length;
   console.log(`Units: ${units.length}. Requirements: ${known.size}. Problems: ${open.length}${waived ? `, and ${waived} under an exception` : ''}.`);

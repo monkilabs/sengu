@@ -4,17 +4,33 @@ Rules keep their numbers, so an exception still points at the right one.
 
 ## 0.5, December 2026
 
-After a reader's comments. No rule was added, and one got stricter.
+After the comments of several readers. One had followed the work. The others were models that had never heard of it, and listed every gap, contradiction and repetition. The text was put in a new order and is shorter, although it says more.
+
+**New**
 
 | Change | Because |
 | --- | --- |
-| [What we want from it](MANIFESTO.md#what-we-want-from-it) comes before the rules. It says who the goals are for, and what each one means in plain words | A table of goals turned up in the middle, and nobody had mentioned goals before |
-| [What a unit is](MANIFESTO.md#what-a-unit-is), with examples from an online shop and four signs of the right size | Every rule used the word, and it stayed abstract |
-| The stories moved to [Real-life scenarios](SCENARIOS.md) | They got in the way of the rules |
-| New section: [the conversation behind a change](MANIFESTO.md#the-conversation-behind-a-change) stays with the commit, and the spec stays the only truth | The reader's idea |
-| New document: [Directions](DIRECTIONS.md), for ideas that nobody has tried. The first two are conversations kept with commits, and several model families for more than checking | The reader's idea |
-| Rule 8 asks for a model of another *family* on critical units | Models of one family make more of the same mistakes |
+| [What a unit is](MANIFESTO.md#what-a-unit-is), with examples from an online shop, and a list of [words](MANIFESTO.md#words) | Every rule used the word, and it stayed abstract |
+| [Changing a unit](MANIFESTO.md#changing-a-unit), step by step | The everyday case had no steps at all |
+| [Getting a spec out of existing code](MANIFESTO.md#getting-a-spec-out-of-existing-code) | The first step for nearly everybody, and it was missing |
+| [One table](MANIFESTO.md#how-much-a-unit-needs) says which tests and reviews each risk needs | Four places said four different things |
+| How each part of [the score](MANIFESTO.md#the-score) is worked out, and what "generations behind" means | Nobody could have calculated either |
+| [Real-life scenarios](SCENARIOS.md) and [Directions](DIRECTIONS.md) | Stories and untried ideas got in the way of the rules |
+| Conversations with models are history, and the spec is the only truth | An idea from the first reader |
+
+**Different**
+
+| Change | Because |
+| --- | --- |
+| Rule 8 asks for another *family* on critical units | Models of one family make more of the same mistakes |
+| Rule 11 says "never worse" | It said "beat the old one" in one place and "at least as high" in another |
+| Rule 7 asks that every rule is *checked* | Two rules can't stop a merge |
+| Low-risk units need no acceptance tests | One table said so, and rule 4 the opposite |
+| Limits, signals and the way in are requirements with an ID | Otherwise nothing tests them |
+| The goals stand at the end, as a way to tell [whether it's worth it](MANIFESTO.md#is-it-worth-it) | They came from nowhere, and nobody knew who they were for |
 | The README no longer says that the code is the only complete description of an app | Teams do write things down, and good ones a lot |
+
+**`check.mjs`:** a requirement's test has to be in `acceptance/`, because a rebuild deletes the ones beside the code. It reads flows and quality targets too, and finds an `OPEN:` behind an ID. On critical units it asks for tests and a review from another family. Low-risk units can go without tests. An exception can be for single units, or name a gate that is missing.
 
 ## 0.4, December 2026
 
