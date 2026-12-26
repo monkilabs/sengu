@@ -56,7 +56,7 @@ flowchart TB
   code["<b>Write the code</b><br/>A model, in a session of its own"]
   gates["<b>Hard gates</b><br/>Types, tests, mutation, contracts, budgets"]
   eyes["<b>Use it</b><br/>The running product, from its start page, on a small and a large screen"]
-  merge["<b>Merge with its record</b><br/>Model, date and spec version in unit.json"]
+  merge["<b>Merge and record</b><br/>Model, date and spec version in unit.json"]
   prod["<b>Run in production</b><br/>Traces and errors carry the unit ID"]
   score["<b>Score every unit</b><br/>Strength, impact, age of the model"]
   kept -- "new unit" --> shell
@@ -252,7 +252,7 @@ A gate is a check that can stop a merge. The first five are common practice. Mos
 | Contract break | A public contract changes incompatibly | oasdiff, API Extractor, Buf |
 | Generated files | Rerunning the generator changes them, assistant instructions included | The generator |
 | New dependency | No decision record covers it | A small script |
-| Provenance | A unit's record is missing, blank, or older than its spec or code | [`check.mjs`](templates/check.mjs) |
+| Provenance | A merged unit's record is missing or blank, or is older than its spec or code | [`check.mjs`](templates/check.mjs) |
 | Separate test writer | One session wrote both a unit's code and its acceptance tests | [`check.mjs`](templates/check.mjs), as far as the record is honest |
 | Rebuild drill | The last one is over a month old, or there are more than five units and no drill yet | [`check.mjs`](templates/check.mjs), from the date in `manifest.yaml` |
 | Rendered result | A changed screen misses a file, hides a control or covers a text at any supported size, or comes without a picture in the pull request | Playwright at several sizes |
@@ -292,7 +292,12 @@ We record the model per unit, not in code comments. A comment is wrong after the
 | Commit | Trailers such as `AI-Model:` and `Spec:` | Who did which part of the work | History |
 | Line | Git AI notes or Agent Trace records | Which session wrote which lines | Optional, for audits |
 
-The record is part of the pull request. One command writes it, and a gate compares it with the spec and the code it describes. We used to ask for a job that fills it in after the merge. In the pilot nobody built that job, and all 37 records stayed blank. The trailers were no substitute: in 13 of 19 merges the squash had moved them to where Git no longer reads them.
+There are two good moments to write the record. Either way, a check has to fail when it stays blank.
+
+- **In the pull request.** One command writes the record, and a gate compares it with the spec and the code it describes. [`check.mjs`](templates/check.mjs) does both.
+- **After the merge.** A job reads the pull request's own commits, which still have their trailers, and commits the records to `main`. Nobody has to remember a step, but the job has to exist before the first unit does.
+
+In the pilot we asked for that job and nobody built it, so all 37 records stayed blank. The merge commits were no substitute. In 13 of 19 the squash had moved the trailers to where Git no longer reads them.
 
 For lines, [Agent Trace](https://www.infoq.com/news/2026/02/agent-trace-cursor/) is a draft open format published by Cursor, and Git AI keeps similar data in git notes. We rebuild units, not lines, so neither is required.
 

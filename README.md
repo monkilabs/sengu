@@ -69,7 +69,7 @@ One small project has followed it so far, three websites with 37 units. It left 
 | [`reports/`](reports/) | What happened when a project followed it |
 | [`templates/manifest.yaml`](templates/manifest.yaml) | A project's version of the manifesto, its choices and its exceptions |
 | [`templates/unit/SPEC.md`](templates/unit/SPEC.md) | The spec of one unit, written by people and models |
-| [`templates/unit/unit.json`](templates/unit/unit.json) | Who built the unit and how it scores. This is the shape: `check.mjs record` writes the file, so don't copy it blank |
+| [`templates/unit/unit.json`](templates/unit/unit.json) | Who built the unit and how it scores. This is the shape: a tool writes the file, such as `check.mjs record`, so don't copy it blank |
 | [`templates/check.mjs`](templates/check.mjs) | Checks what a machine can check: rules 1, 2, 4, 8 and 9, and the exceptions. For Node 22 or newer, no dependencies. Its tests are in [`check.test.mjs`](templates/check.test.mjs) |
 
 ## Contributing

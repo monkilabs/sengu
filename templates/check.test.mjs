@@ -128,6 +128,22 @@ test('rule 9: a record that is missing, blank, or older than the spec or the cod
   rejects(/Rule 9 .*no unit\.json/);
 });
 
+test('rule 9 can be left to a job after the merge, and only rule 9', () => {
+  rmSync(join(root, 'src/cart/unit.json'));
+  rejects(/Rule 9/);
+  const { status, text } = run('--records-after-merge');
+  assert.equal(status, 0, text);
+  assert.match(text, /Rule 9 was left out/);
+  put('src/cart/acceptance/cart.test.ts', '');
+  const other = run('--records-after-merge');
+  assert.equal(other.status, 1);
+  assert.match(other.text, /Rule 2/);
+});
+
+test('an argument it does not know is not a pass', () => {
+  for (const args of [['--record-after-merge'], ['chekc'], ['--records-after-merge', 'more']]) assert.equal(run(...args).status, 1, args.join(' '));
+});
+
 test('the record keeps who built a unit apart from who changed it, and what other tools wrote', () => {
   const file = join(root, 'src/cart/unit.json');
   writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), strength: 83 }));

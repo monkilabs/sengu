@@ -3,6 +3,9 @@
 // It needs Node 22 or newer and nothing else. Port it if your project speaks another language.
 //
 //   node check.mjs                      checks everything, and exits with 1 on a problem
+//   node check.mjs --records-after-merge
+//                                       leaves out rule 9, for a project where a job writes unit.json after
+//                                       the merge. That job needs a check of its own for records that stay blank
 //   node check.mjs record --model vendor/model-5 --tool agent@3 [--tests-by vendor/model-7] [--rebuilt] [--date 2026-12-26] [unit.id …]
 //                                       writes unit.json for every unit whose spec or code has changed,
 //                                       or for the units you name
@@ -85,8 +88,13 @@ for (const unit of units) {
   unit.record = existsSync(unit.file) ? JSON.parse(read(unit.file)) : null;
 }
 
-if (process.argv[2] === 'record') record(process.argv.slice(3));
-else check();
+const [command, ...rest] = process.argv.slice(2);
+if (command === 'record') record(rest);
+else if (command === undefined || (command === '--records-after-merge' && !rest.length)) check(command === undefined);
+else {
+  console.error(`Unknown: ${process.argv.slice(2).join(' ')}. The first lines of this script say what it takes.`);
+  process.exit(1);
+}
 
 function record(args) {
   const options = {};
@@ -127,7 +135,7 @@ function record(args) {
   }
 }
 
-function check() {
+function check(withRecords) {
   const problems = [];
   const report = (rule, where, text) => problems.push({ rule, where, text });
   const manifest = readManifest();
@@ -160,10 +168,12 @@ function check() {
     const { record } = unit;
     const blank = ['spec', 'code', 'acceptance_tests_by'].filter((name) => !record?.[name]);
     for (const name of ['model', 'tool', 'date']) if (!record?.built?.[name]) blank.push(`built.${name}`);
-    if (!record) report(9, unit.id, 'has no unit.json. Run this script with "record".');
-    else if (blank.length) report(9, unit.id, `has a blank record: ${blank.join(', ')}. Run this script with "record".`);
-    else if (record.spec !== unit.specHash || record.code !== unit.codeHash)
-      report(9, unit.id, `has changed since its record was written (${record.spec === unit.specHash ? 'code' : 'spec'}). Run this script with "record".`);
+    if (withRecords) {
+      if (!record) report(9, unit.id, 'has no unit.json. Run this script with "record".');
+      else if (blank.length) report(9, unit.id, `has a blank record: ${blank.join(', ')}. Run this script with "record".`);
+      else if (record.spec !== unit.specHash || record.code !== unit.codeHash)
+        report(9, unit.id, `has changed since its record was written (${record.spec === unit.specHash ? 'code' : 'spec'}). Run this script with "record".`);
+    }
 
     const tester = record?.acceptance_tests_by;
     if (tester === SAME && unit.risk !== 'low') report(8, unit.id, 'was tested by the session that wrote its code.');
@@ -181,6 +191,7 @@ function check() {
   for (const { rule, where, text } of open) console.error(`Rule ${rule}  ${where}: ${text}`);
   const waived = problems.length - open.length;
   console.log(`Units: ${units.length}. Requirements: ${known.size}. Problems: ${open.length}${waived ? `, and ${waived} under an exception` : ''}.`);
+  if (!withRecords) console.log('Rule 9 was left out: the job that writes the records after the merge has to check it.');
   if (!units.length) console.error('No SPEC.md was found, so nothing was checked.');
   process.exit(open.length || !units.length ? 1 : 0);
 }
