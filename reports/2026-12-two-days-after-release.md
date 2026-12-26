@@ -115,6 +115,7 @@ We looked for work from the last half year that agrees or disagrees with us.
 | A slip of rule 8 can be checked afterwards | Ten games, 76,240 checks |
 | Facts that a product states are data with a source and a date | About 800 of them, each one traceable |
 | Shared code is tested in its own unit | The coverage gate stopped a merge over it |
+| New section: how an acceptance test reaches the unit | [AAID](https://dev.to/dawiddahl/aaid-augmented-ai-development-50c9), read after the rest, and a helper that the pilot's tests already shared |
 
 *Corrected on the day it came out: 0.4 first allowed the record only in the pull request. A job after the merge is as good, once it exists and reads the pull request's own commits.*
 
