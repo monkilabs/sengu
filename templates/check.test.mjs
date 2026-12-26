@@ -21,7 +21,7 @@ const run = (...args) => {
 };
 const spec = (id, prefix, more = '', risk = 'standard') => `---\nid: ${id}\nrisk: ${risk}\n---\n\n## Requirements\n\n- ${prefix}-1  When asked, it answers.\n${more}`;
 const manifest = (exceptions = ' []', rebuild = `{ unit: shop.cart, date: ${day(-3)}, passed: true }`) =>
-  put('manifest.yaml', `manifesto: "0.4"  # version\nlast_rebuild: ${rebuild}\nexceptions:${exceptions}\n`);
+  put('manifest.yaml', `manifesto: "0.5"  # version\nlast_rebuild: ${rebuild}\nexceptions:${exceptions}\n`);
 const exception = (rule, until) => `\n  - rule: ${rule}\n    owner: jana\n    reason: >-\n      It takes: two\n      lines.\n    until: ${until}`;
 const rejects = (pattern) => {
   const { status, text } = run();
