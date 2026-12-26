@@ -106,7 +106,7 @@ We looked for work from the last half year that agrees or disagrees with us.
 | Change | Because |
 | --- | --- |
 | `templates/check.mjs` checks rules 1, 2, 4, 8 and 9 and the exceptions, and writes the unit records | Records were blank through two versions |
-| The record is part of the pull request, not of a job after the merge | Nobody built the job, and squash merges hid the trailers |
+| The record can be part of the pull request, with a gate that compares it | Nobody built the job after the merge, and squash merges hid the trailers |
 | Rule 13 covers what a person reports | 13 of 16 new requirements |
 | Rule 14 covers the content of the example, and a second look when the pattern changes | 27 chapters said what and not why |
 | Spec template: *Way in*, with a test that walks it | A section nobody could find |
@@ -115,6 +115,8 @@ We looked for work from the last half year that agrees or disagrees with us.
 | A slip of rule 8 can be checked afterwards | Ten games, 76,240 checks |
 | Facts that a product states are data with a source and a date | About 800 of them, each one traceable |
 | Shared code is tested in its own unit | The coverage gate stopped a merge over it |
+
+*Corrected on the day it came out: 0.4 first allowed the record only in the pull request. A job after the merge is as good, once it exists and reads the pull request's own commits.*
 
 ## What we still don't know
 
