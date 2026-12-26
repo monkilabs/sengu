@@ -61,7 +61,7 @@ test('rule 4: a unit says which risk it has, in a word that this script knows', 
 
 test('rule 4: code that belongs to no unit, in the folders that the manifest names', () => {
   put('src/lost/helper.ts', 'export {};\n');
-  passes();
+  assert.match(passes(), /names no folders under "code"/);
   const text = readFileSync(join(root, 'manifest.yaml'), 'utf8');
   put('manifest.yaml', `code: [src, apps/web/src]\n${text}`);
   rejects(/Rule 4 .*src\/lost\/helper\.ts/);
@@ -210,6 +210,30 @@ test('who changes only the tests or the spec did not write the code', () => {
   passes();
   put('src/cart/src/cart.ts', 'export const cart = [1];\n');
   assert.match(run('record').text, /who wrote the code of shop\.cart/);
+});
+
+test('rule 1: an open question is found anywhere, but not where the template explains it', () => {
+  for (const text of ['- CART-1  It answers. OPEN: how fast?', '* OPEN: how fast?', '1. OPEN: how fast?', '- **OPEN:** how fast?']) {
+    put('src/cart/SPEC.md', `${spec('shop.cart', 'CART')}\n${text}\n`);
+    rejects(/Rule 1 .*open question/);
+  }
+  put('src/cart/SPEC.md', `${spec('shop.cart', 'CART')}\nWrite each one as \`OPEN: …\`.\n`);
+  run('record');
+  passes();
+});
+
+test('a spec that several apps share has tests, and no author of the code', () => {
+  put('specs/limit/SPEC.md', spec('shared.limit', 'LIM'));
+  put('specs/limit/contract.ts', 'export type Limit = number;\n');
+  put('specs/limit/acceptance/limit.test.ts', "test('LIM-1 answers', () => {});\n");
+  assert.equal(run('record', '--tests-by', 'vendor/model-7').status, 0);
+  passes();
+});
+
+test('rule 8: nobody reviews a critical unit in the session that wrote it', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
+  run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', '--reviewed-by', 'same session', 'shop.cart');
+  rejects(/Rule 8 .*needs a review/);
 });
 
 test('two people count as two makers', () => {

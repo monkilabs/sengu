@@ -6,7 +6,7 @@
 
 manifesto: "0.5"             # the version of MANIFESTO.md the project follows
 language: typescript         # the default, from its decision record; a second one needs a record too
-code: []                     # folders in which every file has to belong to a unit, such as [src, packages]
+code: []                     # folders in which every file has to belong to a unit, such as [src]. Empty means that nobody checks it
 
 # Lowest mutation score, in percent. Low-risk units have none.
 # These are starting guesses. Raise them as your scores rise.
@@ -22,7 +22,7 @@ gates: shared/gates@1.4.0    # where the shared checks live, pinned to a version
 
 # The last rebuild drill: a unit whose code was deleted and written again by a
 # session that never saw the old one. Do the first one early. One that failed
-# counts too, once the spec has what was missing.
+# counts too, because what it found goes into the spec.
 last_rebuild: null           # { unit: area.unit-name, date: 2027-01-31, passed: true }
 
 # What you don't follow, or can't check yet. `rule` excuses what check.mjs finds
@@ -35,7 +35,8 @@ exceptions: []
 #  - gate: >-
 #      Spec moves along, Neutral specs, Fails first, Generated files, Duplication and dead code, Sourced facts,
 #      Held-out tests, Rebuilt unit, Stored data, Approval, Rendered result, Mutation score, End-to-end,
-#      Contract break, Module boundaries, New dependency, Speed and size, Types and lint, Coverage ratchet, Supply chain
+#      Contract break, Module boundaries, New dependency, Speed and size, Types and lint, Coverage ratchet, Supply chain,
+#      Stray code, the review of standard units, the nightly score
 #    owner: jana
 #    reason: Not built yet. We add one a week, and delete its name here.
 #    until: 2027-06-30

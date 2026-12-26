@@ -11,7 +11,9 @@
 //                                       or for the units you name
 //
 // --model and --tool say who wrote the code. They aren't needed when the code hasn't changed.
-// --tests-by says who wrote the acceptance tests. It has to be said again when they have changed. Write "same session" if it was the session that wrote the code.
+// --rebuilt says that the code was written anew, so its author and its age count from now. Without it, a new author is only the last
+// one who changed the unit. --date is for code that is older than today.
+// --tests-by says who wrote the acceptance tests, or checked all of them. It has to be said again when they have changed. Write "same session" if it was the session that wrote the code.
 // A low-risk unit without tests doesn't need it. --reviewed-by is for critical units, and counts for this change only.
 //
 // Write models as maker/model, such as vendor/model-5: a critical unit needs its tests and its review from another maker.
@@ -35,7 +37,8 @@ const RISKS = ['critical', 'standard', 'low'];
 /** Specs that belong to no unit. Their tests can be anywhere. */
 const APP_SPECS = /^docs\/(flows\/.+|quality-targets)\.md$/;
 const ID = /^- ([A-Z][A-Z0-9]*-A?\d+)\b/gm;
-const OPEN = /^\s*(-\s+)?([A-Z][A-Z0-9]*-A?\d+\s+)?OPEN:/m;
+/** Anywhere, but not in `code`, where the template explains it. */
+const isOpen = (text) => /\bOPEN:/.test(text.replace(/`[^`\n]*`/g, ''));
 
 const root = process.cwd();
 const today = new Date().toISOString().slice(0, 10);
@@ -128,6 +131,7 @@ for (const unit of units) {
   const hashOf = (some) => hash(some.map((file) => `${file.slice(unit.dir.length).replaceAll(sep, '/')}\n${hash(readFileSync(file))}`).join('\n'));
   unit.hashes = { spec: hash(unit.spec), code: hashOf(parts.code), tests: hashOf(parts.tests), rest: hashOf(parts.rest) };
   unit.tested = parts.tests.length > 0;
+  unit.coded = parts.code.length > 0;
   unit.file = join(unit.dir, 'unit.json');
   unit.record = existsSync(unit.file) ? JSON.parse(read(unit.file)) : null;
 }
@@ -168,9 +172,10 @@ function record(args) {
   // What a record from an older version of this script doesn't know counts as unchanged.
   const same = (unit, part) => (unit.record !== null && unit.record[part] === undefined && ['tests', 'rest'].includes(part)) || unit.record?.[part] === unit.hashes[part];
   const isSame = (unit) => Object.keys(unit.hashes).every((part) => same(unit, part));
-  const isNew = (unit) => options.rebuilt || !unit.record?.built?.model;
+  // A spec that several apps share has tests and no code, so nobody wrote it.
+  const isNew = (unit) => unit.coded && (options.rebuilt || !unit.record?.built?.model);
   // Who changed anything else didn't write the code. A unit that is named and hasn't changed gets the author it's given.
-  const isWritten = (unit) => isNew(unit) || !same(unit, 'code') || (named.length > 0 && isSame(unit) && options.model !== undefined);
+  const isWritten = (unit) => isNew(unit) || (unit.coded && !same(unit, 'code')) || (named.length > 0 && isSame(unit) && options.model !== undefined);
   const testers = (unit) => (unit.risk === 'low' && !unit.tested ? NOBODY : (options['tests-by'] ?? (same(unit, 'tests') ? unit.record?.acceptance_tests_by : undefined)));
   const listOf = (some) => some.map((unit) => unit.id).join(', ');
   const written = chosen.filter(isWritten);
@@ -184,8 +189,8 @@ function record(args) {
       ...old,
       id: unit.id,
       ...unit.hashes,
-      built: isNew(unit) ? { ...old.built, ...who } : old.built,
-      changed: isNew(unit) ? null : isWritten(unit) ? who : old.changed,
+      built: isNew(unit) ? { ...old.built, ...who } : (old.built ?? null),
+      changed: isNew(unit) ? null : isWritten(unit) ? who : (old.changed ?? null),
       acceptance_tests_by: testers(unit),
       reviewed_by: options['reviewed-by'] ?? (isSame(unit) && !isWritten(unit) ? old.reviewed_by : 'reviewed_by' in old ? null : undefined),
     };
@@ -223,7 +228,7 @@ function check(withRecords) {
     }
   }
   const known = new Map();
-  const asks = (where, text) => OPEN.test(text) && report(1, where, 'has an open question. Ask a person, and write the answer into the spec.');
+  const asks = (where, text) => isOpen(text) && report(1, where, 'has an open question. Ask a person, and write the answer into the spec.');
   for (const { id: spec, spec: text, ids } of appSpecs) {
     asks(spec, text);
     for (const id of ids) {
@@ -246,7 +251,7 @@ function check(withRecords) {
 
     const { record } = unit;
     const blank = ['spec', 'code', 'acceptance_tests_by'].filter((name) => !record?.[name]);
-    for (const name of ['model', 'tool', 'date']) if (!record?.built?.[name]) blank.push(`built.${name}`);
+    for (const name of unit.coded ? ['model', 'tool', 'date'] : []) if (!record?.built?.[name]) blank.push(`built.${name}`);
     const changed = changesOf(unit).map((part) => ({ tests: 'acceptance tests', rest: 'contract, content or migrations' })[part] ?? part);
     if (!record) report(9, unit.id, 'has no unit.json. Run this script with "record".');
     else if (blank.length) report(9, unit.id, `has a blank record: ${blank.join(', ')}. Run this script with "record".`);
@@ -259,7 +264,7 @@ function check(withRecords) {
     if (unit.risk === 'critical' && writers.length) {
       const related = (model) => writers.some((writer) => familyOf(writer) === familyOf(model));
       if (tester && tester !== SAME && related(tester)) report(8, unit.id, 'is critical, so a model of another family has to write its acceptance tests.');
-      if (!record.reviewed_by || familyOf(record.reviewed_by) === familyOf(writers.at(-1))) report(8, unit.id, 'is critical, so it needs a review by a model of another family. Name it with --reviewed-by.');
+      if (!record.reviewed_by || record.reviewed_by === SAME || familyOf(record.reviewed_by) === familyOf(writers.at(-1))) report(8, unit.id, 'is critical, so it needs a review by a model of another family. Name it with --reviewed-by.');
     }
   }
   // Only an ID with a prefix that some spec uses is surely meant as one: UTF-8 looks like an ID too.
@@ -276,6 +281,7 @@ function check(withRecords) {
   const waived = problems.length - open.length;
   console.log(`Units: ${units.length}. Requirements: ${known.size}. Problems: ${open.length}${waived ? `, and ${waived} under an exception` : ''}.`);
   if (!withRecords) console.log('Rules 8 and 9 were left out: the job that writes the records after the merge has to check them.');
+  if (manifest && !manifest.code.length) console.log('Files outside of units were not looked for: manifest.yaml names no folders under "code".');
   if (!units.length) console.error('No SPEC.md was found, so nothing was checked.');
   process.exit(open.length || !units.length ? 1 : 0);
 }

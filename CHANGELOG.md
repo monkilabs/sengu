@@ -27,7 +27,7 @@ After the comments of several readers. One had followed the work. The others wer
 | Rule 8 asks for another *family* on critical units | Models of one family make more of the same mistakes |
 | Rule 11 says "never worse" | It said "beat the old one" in one place and "at least as high" in another |
 | Rule 7 asks that every rule is *checked* | Two rules can't stop a merge |
-| Low-risk units need no acceptance tests | One table said so, and rule 4 the opposite |
+| Low-risk units need no acceptance tests, unless they store something | One table said so, and rule 4 the opposite |
 | A low-risk unit says what it stores, and gets a full spec before anybody rebuilds it | A paragraph of purpose isn't enough to rebuild from |
 | Texts, translations and pictures are kept, in `content/` | Nothing said where they belong, and a rebuild could throw them away |
 | Before a release, old and new are compared without the production record and the rebuild result | An old unit had no rebuild result, so a worse one could win |
@@ -38,7 +38,7 @@ After the comments of several readers. One had followed the work. The others wer
 **`check.mjs`:**
 
 - A requirement's test has to be in `acceptance/`, because a rebuild deletes the ones beside the code.
-- It reads flows and quality targets too, and finds an `OPEN:` behind an ID.
+- It reads flows and quality targets too, and finds an `OPEN:` anywhere in a line.
 - Every unit needs a known risk, and a requirement unless the risk is low. On critical ones it asks for tests and a review from another family, and low ones can go without tests. A session that tests its own code is reported at every risk.
 - It finds files that belong to no unit, in the folders that `manifest.yaml` names. In a Git repository it looks at everything that Git doesn't ignore, except names that start with a dot.
 - The record has two more hashes: one of the acceptance tests, and one of the contract, the content and the migrations. When you move up, run `record` once: it adds them and keeps the authors.
