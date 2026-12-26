@@ -4,7 +4,7 @@ Ideas that we believe in and haven't tried. None of them is a rule of [the manif
 
 ## Keep the conversation with the commit
 
-*Belongs to [who built it](MANIFESTO.md#who-built-it), which says that a conversation is history and the spec the only truth.*
+*Belongs to [who built it](MANIFESTO.md#who-built-it), which says that a conversation is history and decides nothing.*
 
 Every commit carries the conversation that led to it. Whoever wonders why a line is there can read what was asked, what was answered and what was turned down. Nobody edits a conversation later, and no session takes orders from it.
 
@@ -19,7 +19,7 @@ We'd start with the first two: the request in the message, the rest beside the b
 - **Clean it before it's stored.** Chats contain passwords, customers' data and remarks about colleagues. Entire removes the secrets it recognises, and calls that best effort. In a public repo everybody can read the rest, so the conversations of a public project belong in a private place.
 - **People know that it's kept,** and who can read it.
 - **Use it to check the spec.** A model reads the conversations behind a unit and lists every request that no requirement covers. Each one is a gap, or something that was dropped on purpose and should say so.
-- **A rebuild doesn't get to see it.** The new session works from the spec alone. Otherwise the conversation fills the gaps, and the drill no longer shows them.
+- **A rebuild doesn't get to see it.** The new session works only from what is kept. Otherwise the conversation fills the gaps, and the drill no longer shows them.
 
 **How we'd know that it's worth it:** after a month, count how often somebody opened a conversation to answer a question, and how many missing requirements the check found.
 

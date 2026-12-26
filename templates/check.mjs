@@ -7,10 +7,10 @@
 //                                       leaves out rules 8 and 9, for a project where a job writes unit.json
 //                                       after the merge. That job then runs this script without the option
 //   node check.mjs record [--model vendor/model-5 --tool agent@3] [--tests-by vendor/model-7] [--reviewed-by vendor/model-6] [--rebuilt] [--date 2026-12-26] [unit.id …]
-//                                       writes unit.json for every unit whose spec, code or tests have changed,
+//                                       writes unit.json for every unit in whose folder something has changed,
 //                                       or for the units you name
 //
-// --model and --tool say who wrote the code. They aren't needed when only the spec or the tests have changed.
+// --model and --tool say who wrote the code. They aren't needed when the code hasn't changed.
 // --tests-by says who wrote the acceptance tests. It has to be said again when they have changed. Write "same session" if it was the session that wrote the code.
 // A low-risk unit without tests doesn't need it. --reviewed-by is for critical units, and counts for this change only.
 //
@@ -18,7 +18,8 @@
 // Without a maker, the part before the first hyphen counts as one. Code that a person wrote has the model person/their-name,
 // and two people count as two makers. Code of an author that nobody knows has the model "unknown".
 //
-// In a Git repository it looks at every file that Git doesn't ignore. A SPEC.md under a folder called templates is no unit.
+// In a Git repository it looks at every file that Git doesn't ignore. Names that start with a dot are left out.
+// A SPEC.md under a folder called templates is no unit.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -116,19 +117,17 @@ const appSpecs = files
   .filter((file) => APP_SPECS.test(pathOf(file)))
   .map((file) => ({ id: pathOf(file), spec: read(file), ids: [...read(file).matchAll(ID)].map((match) => match[1]) }));
 for (const unit of units) {
-  // Everything in the folder that a rebuild may replace, without the units inside it.
-  const code = files.filter(
-    (file) =>
-      file.startsWith(unit.dir) &&
-      !units.some((other) => other !== unit && other.dir.startsWith(unit.dir) && file.startsWith(other.dir)) &&
-      !/^(SPEC\.md|unit\.json|contract\..*|(acceptance|migrations)[\\/].*)$/.test(file.slice(unit.dir.length)),
-  );
-  const tests = files.filter((file) => file.startsWith(join(unit.dir, 'acceptance') + sep));
+  // Everything in the folder, without the units inside it. A rebuild may replace only the code.
+  const parts = { code: [], tests: [], rest: [] };
+  for (const file of files) {
+    if (!file.startsWith(unit.dir) || units.some((other) => other !== unit && other.dir.startsWith(unit.dir) && file.startsWith(other.dir))) continue;
+    const name = file.slice(unit.dir.length);
+    if (name === 'SPEC.md' || name === 'unit.json') continue;
+    parts[/^acceptance[\\/]/.test(name) ? 'tests' : /^(contract\.|(migrations|content)[\\/])/.test(name) ? 'rest' : 'code'].push(file);
+  }
   const hashOf = (some) => hash(some.map((file) => `${file.slice(unit.dir.length).replaceAll(sep, '/')}\n${hash(readFileSync(file))}`).join('\n'));
-  unit.specHash = hash(unit.spec);
-  unit.codeHash = hashOf(code);
-  unit.testsHash = hashOf(tests);
-  unit.tested = tests.length > 0;
+  unit.hashes = { spec: hash(unit.spec), code: hashOf(parts.code), tests: hashOf(parts.tests), rest: hashOf(parts.rest) };
+  unit.tested = parts.tests.length > 0;
   unit.file = join(unit.dir, 'unit.json');
   unit.record = existsSync(unit.file) ? JSON.parse(read(unit.file)) : null;
 }
@@ -139,6 +138,10 @@ else if (command === undefined || (command === '--records-after-merge' && !rest.
 else {
   console.error(`Unknown: ${process.argv.slice(2).join(' ')}. The first lines of this script say what it takes.`);
   process.exit(1);
+}
+
+function changesOf({ record, hashes }) {
+  return Object.keys(hashes).filter((part) => record?.[part] !== hashes[part]);
 }
 
 function familyOf(model) {
@@ -161,16 +164,14 @@ function record(args) {
   };
   const unknown = named.filter((id) => !units.some((unit) => unit.id === id));
   if (unknown.length) stop(`No unit is called ${unknown.join(', ')}.`);
-  const chosen = units.filter((unit) =>
-    named.length ? named.includes(unit.id) : unit.record?.spec !== unit.specHash || unit.record?.code !== unit.codeHash || unit.record?.tests !== unit.testsHash,
-  );
-  // A record from before this script knew the tests counts as unchanged.
-  const sameTests = ({ record: old, testsHash }) => old?.tests === undefined || old.tests === testsHash;
-  const isSame = (unit) => unit.record?.spec === unit.specHash && unit.record.code === unit.codeHash && sameTests(unit);
+  const chosen = units.filter((unit) => (named.length ? named.includes(unit.id) : changesOf(unit).length > 0));
+  // What a record from an older version of this script doesn't know counts as unchanged.
+  const same = (unit, part) => (unit.record !== null && unit.record[part] === undefined && ['tests', 'rest'].includes(part)) || unit.record?.[part] === unit.hashes[part];
+  const isSame = (unit) => Object.keys(unit.hashes).every((part) => same(unit, part));
   const isNew = (unit) => options.rebuilt || !unit.record?.built?.model;
-  // Who changed only the spec or the tests didn't write the code. A unit that is named and hasn't changed gets the author it's given.
-  const isWritten = (unit) => isNew(unit) || unit.record.code !== unit.codeHash || (named.length > 0 && isSame(unit) && options.model !== undefined);
-  const testers = (unit) => (unit.risk === 'low' && !unit.tested ? NOBODY : (options['tests-by'] ?? (sameTests(unit) ? unit.record?.acceptance_tests_by : undefined)));
+  // Who changed anything else didn't write the code. A unit that is named and hasn't changed gets the author it's given.
+  const isWritten = (unit) => isNew(unit) || !same(unit, 'code') || (named.length > 0 && isSame(unit) && options.model !== undefined);
+  const testers = (unit) => (unit.risk === 'low' && !unit.tested ? NOBODY : (options['tests-by'] ?? (same(unit, 'tests') ? unit.record?.acceptance_tests_by : undefined)));
   const listOf = (some) => some.map((unit) => unit.id).join(', ');
   const written = chosen.filter(isWritten);
   if (written.length && !(options.model && options.tool)) stop(`Say who wrote the code of ${listOf(written)}: --model and --tool.`);
@@ -182,9 +183,7 @@ function record(args) {
     const next = {
       ...old,
       id: unit.id,
-      spec: unit.specHash,
-      code: unit.codeHash,
-      tests: unit.testsHash,
+      ...unit.hashes,
       built: isNew(unit) ? { ...old.built, ...who } : old.built,
       changed: isNew(unit) ? null : isWritten(unit) ? who : old.changed,
       acceptance_tests_by: testers(unit),
@@ -248,13 +247,13 @@ function check(withRecords) {
     const { record } = unit;
     const blank = ['spec', 'code', 'acceptance_tests_by'].filter((name) => !record?.[name]);
     for (const name of ['model', 'tool', 'date']) if (!record?.built?.[name]) blank.push(`built.${name}`);
-    const changed = [record?.spec !== unit.specHash && 'spec', record?.code !== unit.codeHash && 'code', record?.tests !== unit.testsHash && 'acceptance tests'].filter(Boolean);
+    const changed = changesOf(unit).map((part) => ({ tests: 'acceptance tests', rest: 'contract, content or migrations' })[part] ?? part);
     if (!record) report(9, unit.id, 'has no unit.json. Run this script with "record".');
     else if (blank.length) report(9, unit.id, `has a blank record: ${blank.join(', ')}. Run this script with "record".`);
     else if (changed.length) report(9, unit.id, `has changed since its record was written (${changed.join(', ')}). Run this script with "record".`);
 
     const tester = record?.acceptance_tests_by;
-    if (tester === SAME && unit.risk !== 'low') report(8, unit.id, 'was tested by the session that wrote its code.');
+    if (tester === SAME) report(8, unit.id, 'was tested by the session that wrote its code.');
     // Whoever built it and whoever changed it last both wrote its code.
     const writers = [record?.built?.model, record?.changed?.model].filter(Boolean);
     if (unit.risk === 'critical' && writers.length) {

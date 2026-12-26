@@ -18,7 +18,7 @@ After the comments of several readers. One had followed the work. The others wer
 | People as authors, and code whose author nobody knows | Every record asked for a model |
 | How each part of [the score](MANIFESTO.md#the-score) is worked out, and what "generations behind" means | Nobody could have calculated either |
 | [Real-life scenarios](SCENARIOS.md) and [Directions](DIRECTIONS.md) | Stories and untried ideas got in the way of the rules |
-| Conversations with models are history, and the spec is the only truth | An idea from the first reader |
+| Conversations with models are history. What counts moves into the spec or a decision record | An idea from the first reader |
 
 **Different**
 
@@ -28,7 +28,8 @@ After the comments of several readers. One had followed the work. The others wer
 | Rule 11 says "never worse" | It said "beat the old one" in one place and "at least as high" in another |
 | Rule 7 asks that every rule is *checked* | Two rules can't stop a merge |
 | Low-risk units need no acceptance tests | One table said so, and rule 4 the opposite |
-| A low-risk unit that stores something says so, and has a test that old data can still be read | Its spec could leave out what a rebuild loses most easily |
+| A low-risk unit says what it stores, and gets a full spec before anybody rebuilds it | A paragraph of purpose isn't enough to rebuild from |
+| Texts, translations and pictures are kept, in `content/` | Nothing said where they belong, and a rebuild could throw them away |
 | Before a release, old and new are compared without the production record and the rebuild result | An old unit had no rebuild result, so a worse one could win |
 | Limits, signals and the way in are requirements with an ID | Otherwise nothing tests them |
 | The goals stand at the end, as a way to tell [whether it's worth it](MANIFESTO.md#is-it-worth-it) | They came from nowhere, and nobody knew who they were for |
@@ -38,10 +39,10 @@ After the comments of several readers. One had followed the work. The others wer
 
 - A requirement's test has to be in `acceptance/`, because a rebuild deletes the ones beside the code.
 - It reads flows and quality targets too, and finds an `OPEN:` behind an ID.
-- Every unit needs a known risk, and a requirement unless the risk is low. On critical ones it asks for tests and a review from another family, and low ones can go without tests.
-- It finds files that belong to no unit, in the folders that `manifest.yaml` names. In a Git repository it looks at everything that Git doesn't ignore.
-- The record has a hash of the acceptance tests. When you move up, run `record` once: it adds the hash and keeps the authors.
-- A change to the spec or the tests alone doesn't make anybody an author of the code.
+- Every unit needs a known risk, and a requirement unless the risk is low. On critical ones it asks for tests and a review from another family, and low ones can go without tests. A session that tests its own code is reported at every risk.
+- It finds files that belong to no unit, in the folders that `manifest.yaml` names. In a Git repository it looks at everything that Git doesn't ignore, except names that start with a dot.
+- The record has two more hashes: one of the acceptance tests, and one of the contract, the content and the migrations. When you move up, run `record` once: it adds them and keeps the authors.
+- Only a change to the code makes somebody its author.
 - An exception can be for single units, or name a gate that is missing.
 - `--records-after-merge` leaves out rules 8 and 9.
 

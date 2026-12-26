@@ -22,7 +22,7 @@ This was already true when people wrote all the code. Models make it worse, beca
 
 ### The idea
 
-Turn it around. The app is defined by what we would need to build it again: its requirements, contracts, acceptance tests, approved look, decisions and data. We keep those and look after them. The code is built from them, and any part of it can go when a better version is ready.
+Turn it around. The app is defined by what we would need to build it again: its requirements, contracts, acceptance tests, approved look and content, decisions and data. We keep those and look after them. The code is built from them, and any part of it can go when a better version is ready.
 
 Others have [parts of this](SOURCES.md). Spec Kit, eval-driven development and Documentation-Driven Development all put something before the code. We didn't find three things we needed: proof that a rebuild works, a record of which model wrote what, and a way to pick what to rebuild first. So we wrote them down, together with the rules they depend on.
 
@@ -45,7 +45,7 @@ Tests can all pass on a product that is wrong. That's why a person has to approv
 
 ## Status
 
-Version 0.5, a draft. The thresholds, score weights and priority formula are starting guesses. The [changelog](CHANGELOG.md) says what changed.
+A draft. The thresholds, score weights and priority formula are starting guesses. The [changelog](CHANGELOG.md) says what changed.
 
 One small project has followed it so far, three websites with 37 units. What happened there, including what went wrong, is in [Real-life scenarios](SCENARIOS.md).
 
@@ -54,9 +54,11 @@ One small project has followed it so far, three websites with 37 units. What hap
 1. Pick a small [unit](MANIFESTO.md#what-a-unit-is) of standard risk with no migrations. Copy [`templates/unit/SPEC.md`](templates/unit/SPEC.md) beside its code and [write the spec](MANIFESTO.md#getting-a-spec-out-of-existing-code) and the contract.
 2. Let one fresh session write the acceptance tests from those two, and another a few held-out tests. Keep the held-out ones somewhere else. All of them have to pass on the old code.
 3. Copy the repository without its history, and delete the unit's code there. Let a fresh session [rebuild it](MANIFESTO.md#rebuilding-a-unit).
-4. Run the held-out tests on the new code, and compare old and new. Each difference is a bug, was missing from the spec, or is an accident you dropped on purpose.
+4. Run the held-out tests on the new code, and compare old and new.
 5. Copy [`templates/manifest.yaml`](templates/manifest.yaml) to the root of your repository and [`templates/check.mjs`](templates/check.mjs) into your CI. `node check.mjs record --model … --tool … --tests-by …` writes who built the unit, and `node check.mjs` checks the rules.
 6. Go on with [Adoption](MANIFESTO.md#adoption).
+
+We haven't tried all of this ourselves: our own units were new, so none got its spec from old code, and held-out tests are still ahead of us.
 
 ## What's here
 

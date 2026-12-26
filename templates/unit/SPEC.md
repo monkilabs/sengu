@@ -8,7 +8,7 @@ depends_on: []            # ids of other units
 
 # Unit name
 
-A low-risk unit needs only the purpose, and the stored data if it has any. Delete the rest there.
+A low-risk unit needs only *Purpose*, and *Stored data* if it stores something. Delete the rest there.
 
 ## Purpose
 
@@ -17,8 +17,7 @@ One sentence: who needs this, and what they can do with it.
 ## Way in
 
 How somebody gets here from the start page, and what they press. One test walks
-this path, because a direct link proves only that the page exists. Delete this
-section if nobody opens the unit themselves.
+this path. Delete this section if nobody opens the unit themselves.
 
 - ABC-1  …
 
@@ -47,17 +46,19 @@ Speed, size, rate and cost, as numbers. They are requirements like the others.
 
 Everything this unit stores: where, under which name, in what form, and for how
 long. A database, a file and a visitor's browser all count. A rebuild that picks
-another name loses the data and still passes every other test, so one requirement
-above says that data from the last version can still be read. When a row is
-deleted is a requirement too. Migrations go in `migrations/`, beside this file.
-Delete this section if the unit stores nothing.
+another name loses the data and still passes every other test, so the first
+requirement here is always the same. When a row is deleted is one too. Migrations
+go in `migrations/`, beside this file. Delete this section if the unit stores
+nothing.
+
+- ABC-4  Data that the last release stored can still be read.
 
 ## Signals
 
 The events and metrics this unit emits. Dashboards depend on these names, so a
 requirement names them, and a rebuild keeps them.
 
-- ABC-4  …
+- ABC-5  …
 
 ## Judged by eye
 

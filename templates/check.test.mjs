@@ -135,15 +135,15 @@ test('rule 7: an exception that is over excuses nothing, and no exception excuse
   rejects(/Rule 7 .*ended on/);
 });
 
-test('rule 8: tests from the same session, unless the unit is low risk or an exception says so', () => {
+test('rule 8: tests from the same session, whatever the risk, unless an exception says so', () => {
   run('record', ...by.slice(0, 4), '--tests-by', 'same session', 'shop.cart');
   rejects(/Rule 8 .*session that wrote its code/);
   manifest(exception(8, day(30)));
   assert.match(passes(), /and 1 under an exception/);
   manifest();
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'low'));
-  run('record', ...by.slice(0, 4));
-  passes();
+  run('record');
+  rejects(/Rule 8 .*session that wrote its code/);
 });
 
 test('rule 8: a critical unit needs tests from another family', () => {
@@ -183,11 +183,11 @@ test('the record notices when the acceptance tests have changed, and asks again 
 
 test('a record from before the tests were part of it gets them, and keeps its authors', () => {
   const file = join(root, 'src/cart/unit.json');
-  const { tests, ...old } = JSON.parse(readFileSync(file, 'utf8'));
+  const { tests, rest, ...old } = JSON.parse(readFileSync(file, 'utf8'));
   writeFileSync(file, JSON.stringify(old));
   rejects(/Rule 9 .*acceptance tests/);
   run('record', '--model', 'other/model', '--tool', 'agent@4');
-  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { ...old, tests });
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { ...old, tests, rest });
   passes();
 });
 
@@ -291,8 +291,21 @@ test('rule 7: an exception can name the units it is for, and excuses no other', 
   passes();
 });
 
-test('a migration is kept, so it is no part of the code that a record describes', () => {
-  put('src/cart/migrations/0001.sql', 'create table cart ();\n');
+test('a contract, a migration and content are kept, so a change needs a record and a review, and no author of the code', () => {
+  const file = join(root, 'src/cart/unit.json');
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
+  run('record', '--model', 'a/1', '--tool', 'agent@3', '--rebuilt', '--tests-by', 'b/1', '--reviewed-by', 'b/2', 'shop.cart');
+  const { built } = JSON.parse(readFileSync(file, 'utf8'));
+  for (const [path, text] of [['contract.ts', 'export type Cart = number[];\n'], ['migrations/0001.sql', 'create table cart ();\n'], ['content/en.json', '{ "empty": "Nothing yet" }\n']]) {
+    passes();
+    put(`src/cart/${path}`, text);
+    rejects(/Rule 9 .*contract, content or migrations/);
+    assert.equal(run('record').status, 0);
+    rejects(/Rule 8 .*needs a review/);
+    assert.equal(run('record', '--reviewed-by', 'b/2', 'shop.cart').status, 0);
+    const now = JSON.parse(readFileSync(file, 'utf8'));
+    assert.deepEqual([now.built, now.changed], [built, null]);
+  }
   passes();
 });
 
