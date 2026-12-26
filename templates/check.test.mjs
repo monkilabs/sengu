@@ -1,0 +1,166 @@
+// A gate is tested with changes it must reject. Run it with: node --test
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, test } from 'node:test';
+
+const script = join(import.meta.dirname, 'check.mjs');
+const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const by = ['--model', 'vendor/model-5', '--tool', 'agent@3', '--tests-by', 'vendor/model-7'];
+let root;
+
+const put = (path, text) => {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), text);
+};
+const run = (...args) => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
+  return { status, text: stdout + stderr };
+};
+const spec = (id, prefix, more = '', risk = 'standard') => `---\nid: ${id}\nrisk: ${risk}\n---\n\n## Requirements\n\n- ${prefix}-1  When asked, it answers.\n${more}`;
+const manifest = (exceptions = ' []', rebuild = `{ unit: shop.cart, date: ${day(-3)}, passed: true }`) =>
+  put('manifest.yaml', `manifesto: "0.4"  # version\nlast_rebuild: ${rebuild}\nexceptions:${exceptions}\n`);
+const exception = (rule, until) => `\n  - rule: ${rule}\n    owner: jana\n    reason: >-\n      It takes: two\n      lines.\n    until: ${until}`;
+const rejects = (pattern) => {
+  const { status, text } = run();
+  assert.equal(status, 1, text);
+  assert.match(text, pattern);
+};
+const passes = () => {
+  const { status, text } = run();
+  assert.equal(status, 0, text);
+  return text;
+};
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'check-'));
+  manifest();
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART'));
+  put('src/cart/contract.ts', 'export type Cart = string[];\n');
+  put('src/cart/acceptance/cart.test.ts', "test('CART-1 answers', () => {});\n");
+  put('src/cart/src/cart.ts', 'export const cart = [];\n');
+  assert.equal(run('record', ...by).status, 0);
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+test('a project that follows the rules passes', () => assert.match(passes(), /Units: 1\. Requirements: 1\. Problems: 0\./));
+
+test('rule 1: an open question blocks', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '\n- OPEN: How many items fit?\n'));
+  rejects(/Rule 1 .*open question/);
+});
+
+test('rule 2: a requirement without a test, a test without a requirement, an ID used twice', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-A1  Never negative.\n'));
+  rejects(/Rule 2 .*CART-A1 has no test/);
+  put('src/cart/acceptance/cart.test.ts', "test('CART-1 and CART-9', () => {});\n");
+  rejects(/Rule 2 .*names CART-9/);
+  put('src/other/SPEC.md', spec('shop.other', 'CART'));
+  rejects(/Rule 2 .*uses CART-1/);
+});
+
+test('rule 4: no rebuild with more than five units, or an old one', () => {
+  manifest(' []', `{ unit: shop.cart, date: ${day(-40)}, passed: true }`);
+  passes();
+  for (const n of [1, 2, 3, 4, 5]) {
+    put(`src/u${n}/SPEC.md`, spec(`shop.u${n}`, `U${n}`));
+    put(`src/u${n}/acceptance/u.test.ts`, `test('U${n}-1', () => {});\n`);
+  }
+  run('record', ...by);
+  rejects(/Rule 4 .*40 days ago/);
+  manifest(' []', 'null           # { unit: area.unit-name, date: 2099-01-31, passed: true }');
+  rejects(/Rule 4 .*6 units and none/);
+});
+
+test('rule 7: an exception that is incomplete or over, and a project without a manifest', () => {
+  manifest('\n  - rule: 8\n    owner: jana');
+  rejects(/Rule 7 .*no reason, until/);
+  manifest(exception(9, day(-1)));
+  rejects(/Rule 7 .*ended on/);
+  manifest(exception(9, 'soon'));
+  rejects(/Rule 7 .*end date such as/);
+  rmSync(join(root, 'manifest.yaml'));
+  rejects(/Rule 7 .*missing/);
+});
+
+test('rule 7: an exception that is over excuses nothing, and no exception excuses rule 7', () => {
+  put('src/cart/src/cart.ts', 'export const cart = [1];\n');
+  manifest(exception(9, day(1)));
+  passes();
+  manifest(exception(9, day(-1)));
+  rejects(/Rule 9 .*changed since/);
+  manifest(exception(9, day(-1)) + exception(7, day(30)));
+  rejects(/Rule 7 .*ended on/);
+});
+
+test('rule 8: tests from the same session, unless the unit is low risk or an exception says so', () => {
+  run('record', ...by.slice(0, 4), '--tests-by', 'same session', 'shop.cart');
+  rejects(/Rule 8 .*session that wrote its code/);
+  manifest(exception(8, day(30)));
+  assert.match(passes(), /and 1 under an exception/);
+  manifest();
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'low'));
+  run('record', ...by.slice(0, 4));
+  passes();
+});
+
+test('rule 8: on a critical unit the same model is not enough', () => {
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
+  run('record', ...by.slice(0, 4), '--tests-by', 'vendor/model-5');
+  rejects(/Rule 8 .*critical/);
+});
+
+test('rule 9: a record that is missing, blank, or older than the spec or the code', () => {
+  const record = readFileSync(join(root, 'src/cart/unit.json'), 'utf8');
+  put('src/cart/src/cart.ts', 'export const cart = [1];\n');
+  rejects(/Rule 9 .*changed since .*code/);
+  put('src/cart/src/cart.ts', 'export const cart = [];\n');
+  put('src/cart/acceptance/cart.test.ts', "test('CART-1 answers, in other words', () => {});\n");
+  passes();
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '\n## Why\n'));
+  rejects(/Rule 9 .*changed since .*spec/);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART'));
+  put('src/cart/unit.json', record.replace('"vendor/model-5"', 'null'));
+  rejects(/Rule 9 .*blank record: built\.model/);
+  rmSync(join(root, 'src/cart/unit.json'));
+  rejects(/Rule 9 .*no unit\.json/);
+});
+
+test('the record keeps who built a unit apart from who changed it, and what other tools wrote', () => {
+  const file = join(root, 'src/cart/unit.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), strength: 83 }));
+  put('src/cart/src/cart.ts', 'export const cart = [1];\n');
+  run('record', '--model', 'vendor/model-6', '--tool', 'agent@4');
+  let now = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual([now.built.model, now.changed.model, now.acceptance_tests_by, now.strength], ['vendor/model-5', 'vendor/model-6', 'vendor/model-7', 83]);
+  passes();
+  run('record', '--model', 'vendor/model-6', '--tool', 'agent@4', '--rebuilt', 'shop.cart');
+  now = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual([now.built.model, now.changed], ['vendor/model-6', null]);
+});
+
+test('the record asks for what it does not know', () => {
+  assert.equal(run('record', '--model', 'vendor/model-5').status, 1);
+  assert.match(run('record', ...by, 'shop.nothing').text, /No unit is called shop\.nothing/);
+  rmSync(join(root, 'src/cart/unit.json'));
+  assert.match(run('record', ...by.slice(0, 4)).text, /who wrote the acceptance tests of shop\.cart/);
+});
+
+test('a unit inside another one has its own code', () => {
+  put('src/cart/coupon/SPEC.md', spec('shop.coupon', 'COUP'));
+  put('src/cart/coupon/acceptance/c.test.ts', "test('COUP-1', () => {});\n");
+  put('src/cart/coupon/src/c.ts', '1;\n');
+  run('record', ...by);
+  passes();
+  put('src/cart/coupon/src/c.ts', '2;\n');
+  const { text } = run();
+  assert.match(text, /shop\.coupon: has changed/);
+  assert.doesNotMatch(text, /shop\.cart: has changed/);
+});
+
+test('nothing to check is not a pass', () => {
+  rmSync(join(root, 'src'), { recursive: true });
+  rejects(/nothing was checked/);
+});

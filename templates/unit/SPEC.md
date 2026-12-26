@@ -11,6 +11,12 @@ depends_on: []            # ids of other units
 
 One or two sentences: who needs this, and what they can do with it.
 
+## Way in
+
+How somebody gets here from the start page, and what they press. One test walks
+this path, because a direct link proves only that the page exists. Delete this
+section if nobody opens the unit themselves.
+
 ## Requirements
 
 One testable sentence each: when something happens, the system does something.
