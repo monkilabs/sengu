@@ -213,7 +213,7 @@ test('who changes only the tests or the spec did not write the code', () => {
 });
 
 test('rule 1: an open question is found anywhere, but not where the template explains it', () => {
-  for (const text of ['- CART-1  It answers. OPEN: how fast?', '* OPEN: how fast?', '1. OPEN: how fast?', '- **OPEN:** how fast?']) {
+  for (const text of ['- CART-1  It answers. OPEN: how fast?', '* OPEN: how fast?', '1. OPEN: how fast?', '- **OPEN:** how fast?', '- `OPEN:` how fast?', '- `OPEN: how fast?`']) {
     put('src/cart/SPEC.md', `${spec('shop.cart', 'CART')}\n${text}\n`);
     rejects(/Rule 1 .*open question/);
   }
@@ -380,6 +380,7 @@ test('the record keeps who built a unit apart from who changed it, and what othe
 test('the record asks for what it does not know', () => {
   put('src/cart/src/cart.ts', 'export const cart = [1];\n');
   assert.equal(run('record', '--model', 'vendor/model-5').status, 1);
+  assert.match(run('record', ...by, '--rebuilt').text, /Name the units that were rebuilt/);
   assert.match(run('record', ...by, 'shop.nothing').text, /No unit is called shop\.nothing/);
   rmSync(join(root, 'src/cart/unit.json'));
   assert.match(run('record', ...by.slice(0, 4)).text, /who wrote the acceptance tests of shop\.cart/);

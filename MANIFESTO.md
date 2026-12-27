@@ -130,7 +130,7 @@ When you have time for a rebuild, take the unit with the highest [priority](#wha
 3. **Run every gate,** the held-out tests included.
 4. **Compare old and new** on the same recorded and generated inputs, and open the new version with data that the old one saved. Each difference is a bug, a missing requirement, or an accident that you [dropped on purpose](#getting-a-spec-out-of-existing-code). Only this step finds what users rely on and nobody wrote down.
 5. **Decide.** The new one replaces the old one only if it isn't worse (rule 11). If it loses, the unit waits for a better spec or a newer model.
-6. **Record it** with `check.mjs record --rebuilt`, so that the unit's age counts from now.
+6. **Record it** with `check.mjs record --rebuilt` and the unit's ID, so that its age counts from now.
 7. **Release gradually,** with the old version ready to restore for one release.
 
 **The drill** is steps 1 to 4 once a month, on a unit that had no drill yet, standard risk first, whatever its priority. A drill that fails has done its job, because what it found goes into the spec. `manifest.yaml` holds its date and result.
@@ -411,7 +411,7 @@ Each part gets 0 to 100, times its weight. The sum, worked out every night, is t
 | Structure | 15% | Share of your limits it keeps: complexity, duplication, number of dependencies |
 | Rebuild result | 15% | Share of held-out tests that its last rebuild or drill passed at the first try |
 
-- **What was never measured counts as 0,** because the score is about evidence. A low-risk unit has only a production record and a structure, scaled up to 100.
+- **What was never measured counts as 0,** because the score is about evidence. Until its turn to be rebuilt, a low-risk unit has only a production record and a structure, scaled up to 100.
 - **Check the weights after three months.** Did low scores predict bugs?
 - **Show the parts, not only the total.** A single number gets gamed.
 - **Structure still matters when models write the code.** CodeScene, which sells code-quality tools, reports [at least 30% more defect risk](https://tools.prnewswire.com/en-us/live/20813/release/20260128EN71904) when AI assistants work on unhealthy code.

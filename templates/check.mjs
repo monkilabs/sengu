@@ -11,7 +11,7 @@
 //                                       or for the units you name
 //
 // --model and --tool say who wrote the code. They aren't needed when the code hasn't changed.
-// --rebuilt says that the code was written anew, so its author and its age count from now. Without it, a new author is only the last
+// --rebuilt says that the code was written anew, so its author and its age count from now. It needs the names of the units. Without it, a new author is only the last
 // one who changed the unit. --date is for code that is older than today.
 // --tests-by says who wrote the acceptance tests, or checked all of them. It has to be said again when they have changed. Write "same session" if it was the session that wrote the code.
 // A low-risk unit without tests doesn't need it. --reviewed-by is for critical units, and counts for this change only.
@@ -37,8 +37,8 @@ const RISKS = ['critical', 'standard', 'low'];
 /** Specs that belong to no unit. Their tests can be anywhere. */
 const APP_SPECS = /^docs\/(flows\/.+|quality-targets)\.md$/;
 const ID = /^- ([A-Z][A-Z0-9]*-A?\d+)\b/gm;
-/** Anywhere, but not in `code`, where the template explains it. */
-const isOpen = (text) => /\bOPEN:/.test(text.replace(/`[^`\n]*`/g, ''));
+/** Anywhere but in the template's own sentence about it. */
+const isOpen = (text) => /\bOPEN:/.test(text.replaceAll('`OPEN: …`', ''));
 
 const root = process.cwd();
 const today = new Date().toISOString().slice(0, 10);
@@ -167,6 +167,7 @@ function record(args) {
     process.exit(1);
   };
   const unknown = named.filter((id) => !units.some((unit) => unit.id === id));
+  if (options.rebuilt && !named.length) stop('Name the units that were rebuilt, after the options.');
   if (unknown.length) stop(`No unit is called ${unknown.join(', ')}.`);
   const chosen = units.filter((unit) => (named.length ? named.includes(unit.id) : changesOf(unit).length > 0));
   // What a record from an older version of this script doesn't know counts as unchanged.
@@ -263,7 +264,7 @@ function check(withRecords) {
     const writers = [record?.built?.model, record?.changed?.model].filter(Boolean);
     if (unit.risk === 'critical' && writers.length) {
       const related = (model) => writers.some((writer) => familyOf(writer) === familyOf(model));
-      if (tester && tester !== SAME && related(tester)) report(8, unit.id, 'is critical, so a model of another family has to write its acceptance tests.');
+      if (tester && tester !== SAME && related(tester)) report(8, unit.id, 'is critical, so a model of another family has to write its acceptance tests, or check all of them.');
       if (!record.reviewed_by || record.reviewed_by === SAME || familyOf(record.reviewed_by) === familyOf(writers.at(-1))) report(8, unit.id, 'is critical, so it needs a review by a model of another family. Name it with --reviewed-by.');
     }
   }

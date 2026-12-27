@@ -55,7 +55,7 @@ One small project has followed it so far, three websites with 37 units. What hap
 2. Let one fresh session write the acceptance tests from those two, and another a few held-out tests. Keep the held-out ones somewhere else. All of them have to pass on the old code.
 3. Copy the repository without its history, and delete the unit's code there. Let a fresh session [rebuild it](MANIFESTO.md#rebuilding-a-unit).
 4. Run the held-out tests on the new code, and compare old and new. What was missing goes into the spec. Keep the new code only if it isn't worse.
-5. Copy [`templates/manifest.yaml`](templates/manifest.yaml) to the root of your repository and [`templates/check.mjs`](templates/check.mjs) into your CI. `node check.mjs record --model … --tool … --tests-by …` writes down who wrote the code that stayed. Add `--rebuilt` for the new code, or `--date` for the old. This was your first drill, so put its date into `manifest.yaml`. From now on `node check.mjs` checks the rules.
+5. Copy [`templates/manifest.yaml`](templates/manifest.yaml) to the root of your repository and [`templates/check.mjs`](templates/check.mjs) into your CI. `node check.mjs record --model … --tool … --tests-by …` writes down who wrote the code that stayed. Add `--rebuilt` and the unit's ID for the new code, or `--date` for the old. This counts as your first drill, so put its date into `manifest.yaml`. From now on `node check.mjs` checks the rules.
 6. Go on with [Adoption](MANIFESTO.md#adoption).
 
 We haven't tried all of this ourselves: our own units were new, so none got its spec from old code, and held-out tests are still ahead of us.
