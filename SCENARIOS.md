@@ -7,7 +7,7 @@ What happened when a project followed [the manifesto](MANIFESTO.md). Each story 
 | Can all tests pass and the product still be wrong? | [Everything was green, and the answer was no](#everything-was-green-and-the-answer-was-no), [840 tests and a missing picture](#840-tests-and-a-missing-picture), [Online, and nowhere to be found](#online-and-nowhere-to-be-found) |
 | Does deleting and rebuilding work? | [The rebuild worked and lost everybody's progress](#the-rebuild-worked-and-lost-everybodys-progress), [The hint that nobody had specified](#the-hint-that-nobody-had-specified) |
 | Do specs outlive the code? | [A new look, and the specs didn't notice](#a-new-look-and-the-specs-didnt-notice) |
-| Do rules hold by themselves? | [Blank records, twice](#blank-records-twice), [The empty list](#the-empty-list) |
+| Do rules hold by themselves? | [Blank records, twice](#blank-records-twice), [The empty list](#the-empty-list), [The wrong neighbours](#the-wrong-neighbours) |
 | Does it matter who writes the tests? | [Who wrote the tests](#who-wrote-the-tests) |
 | Can apps share more than code? | [One spec, three apps](#one-spec-three-apps) |
 
@@ -110,6 +110,14 @@ Every unit has a file that says which model built it. After the first release al
 A project lists the rules it doesn't follow yet. This list was empty from start to finish, while several rules weren't being followed at all. An empty list says that everything holds, and everybody believed it.
 
 **What we took from it:** a rule that nothing checks yet goes on the list too, with an owner and an end date. [Report](reports/2026-12-two-static-sites.md#what-each-rule-did)
+
+### The wrong neighbours
+
+*[What a unit is](MANIFESTO.md#what-a-unit-is)*
+
+A person asked where all the units were listed. Nowhere, so we wanted to make a list from the specs, which name the units that each one uses. First we compared them with the imports in the code. 34 of the 39 specs that the project had by then were wrong. Nearly every chapter left out the unit that draws its pictures, and named one that it didn't use. Two units used each other. The specs had been copied from one another, and nothing had ever compared that line with the code.
+
+**What we took from it:** a list made from unchecked specs would have looked tidy and been wrong. The [script](templates/check.mjs) now compares the two on every pull request.
 
 ### Who wrote the tests
 

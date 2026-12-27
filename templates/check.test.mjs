@@ -19,7 +19,7 @@ const run = (...args) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
   return { status, text: stdout + stderr };
 };
-const spec = (id, prefix, more = '', risk = 'standard') => `---\nid: ${id}\nrisk: ${risk}\n---\n\n## Requirements\n\n- ${prefix}-1  When asked, it answers.\n${more}`;
+const spec = (id, prefix, more = '', risk = 'standard') => `---\nid: ${id}\nrisk: ${risk}\n---\n\n## Purpose\n\nSomebody needs ${id}.\n\n## Requirements\n\n- ${prefix}-1  When asked, it answers.\n${more}`;
 const manifest = (exceptions = ' []', rebuild = `{ unit: shop.cart, date: ${day(-3)}, passed: true }`) =>
   put('manifest.yaml', `manifesto: "0.5"  # version\nlast_rebuild: ${rebuild}\nexceptions:${exceptions}\n`);
 const exception = (rule, until) => `\n  - rule: ${rule}\n    owner: jana\n    reason: >-\n      It takes: two\n      lines.\n    until: ${until}`;
@@ -65,7 +65,7 @@ test('rule 4: code that belongs to no unit, in the folders that the manifest nam
   const text = readFileSync(join(root, 'manifest.yaml'), 'utf8');
   put('manifest.yaml', `code: [src, apps/web/src]\n${text}`);
   rejects(/Rule 4 .*src\/lost\/helper\.ts/);
-  put('src/lost/SPEC.md', '---\nid: shop.lost\nrisk: low\n---\n');
+  put('src/lost/SPEC.md', '---\nid: shop.lost\nrisk: low\n---\n\n## Purpose\n\nTo help.\n');
   run('record', ...by.slice(0, 4), 'shop.lost');
   passes();
 });
@@ -248,10 +248,10 @@ test('two people count as two makers', () => {
 });
 
 test('rule 2: only a low-risk unit, or one with a shared spec, can do without requirements', () => {
-  put('src/limits/SPEC.md', '---\nid: shop.limits\nrisk: standard\n---\n');
+  put('src/limits/SPEC.md', '---\nid: shop.limits\nrisk: standard\n---\n\n## Purpose\n\nTo slow down.\n');
   run('record', ...by, 'shop.limits');
   rejects(/Rule 2 .*shop\.limits: has no requirement/);
-  put('src/limits/SPEC.md', '---\nid: shop.limits\nrisk: standard\nshared: specs/rate-limit@1.2.0\n---\n');
+  put('src/limits/SPEC.md', '---\nid: shop.limits\nrisk: standard\nshared: specs/rate-limit@1.2.0\n---\n\n## Purpose\n\nTo slow down.\n');
   run('record', 'shop.limits');
   passes();
 });
@@ -401,4 +401,322 @@ test('a unit inside another one has its own code', () => {
 test('nothing to check is not a pass', () => {
   rmSync(join(root, 'src'), { recursive: true });
   rejects(/nothing was checked/);
+});
+
+/** A second unit, and a way to say what each one uses. */
+const unit = (path, id, { uses = [], risk = 'low', purpose = `Somebody needs ${id}.`, code = 'export {};\n' } = {}) => {
+  put(`${path}/SPEC.md`, `---\nid: ${id}\nrisk: ${risk}\ndepends_on: [${uses.join(', ')}]\n---\n\n## Purpose\n\n${purpose}\n`);
+  put(`${path}/src/index.ts`, code);
+};
+const recorded = () => assert.equal(run('record', ...by).status, 0);
+
+test('rule 4: a unit has an ID of its own, and says what it is for', () => {
+  unit('src/pay', 'shop.pay');
+  recorded();
+  passes();
+  unit('src/pay', 'shop.cart');
+  rejects(/Rule 4 .*shop\.cart: .*src\/cart, src\/pay/);
+  unit('src/pay', '@shop.pay-2');
+  recorded();
+  passes();
+  put('src/pay/SPEC.md', '---\nrisk: low\n---\n\n## Purpose\n\nTo pay.\n');
+  rejects(/Rule 4 .*src\/pay: needs an ID/);
+  put('src/pay/SPEC.md', '---\nid: shop pay\nrisk: low\n---\n\n## Purpose\n\nTo pay.\n');
+  rejects(/Rule 4 .*needs an ID/);
+  for (const purpose of ['', 'One sentence: who needs this, and what they can do with it.']) {
+    unit('src/pay', 'shop.pay', { purpose });
+    rejects(/Rule 4 .*shop\.pay: .*what it is for/);
+  }
+});
+
+test('an ID in the text of a spec is not the ID of the unit', () => {
+  put('src/pay/SPEC.md', '# Pay\n\nid: shop.pay\nrisk: low\n\n## Purpose\n\nTo pay.\n');
+  rejects(/Rule 4 .*src\/pay: needs an ID/);
+});
+
+test('rule 4: a spec names only units that exist, and not itself', () => {
+  unit('src/pay', 'shop.pay', { uses: ['shop.cart'] });
+  recorded();
+  passes();
+  unit('src/pay', 'shop.pay', { uses: ['shop.basket'] });
+  rejects(/Rule 4 .*shop\.pay: .*shop\.basket, which is no unit/);
+  unit('src/pay', 'shop.pay', { uses: ['shop.pay'] });
+  rejects(/Rule 4 .*shop\.pay: .*itself/);
+  put('src/pay/SPEC.md', '---\nid: shop.pay\nrisk: low\ndepends_on:   # more than one line\n  - "shop.cart"\n  - shop.basket  # gone\nowner: jana\n---\n\n## Purpose\n\nTo pay.\n');
+  const { text } = run();
+  assert.match(text, /shop\.basket, which is no unit/);
+  assert.doesNotMatch(text, /shop\.cart, which is no unit/);
+});
+
+test('rule 4: units that use each other in a circle', () => {
+  unit('src/a', 'shop.a', { uses: ['shop.b'] });
+  unit('src/b', 'shop.b', { uses: ['shop.c'] });
+  unit('src/c', 'shop.c', { uses: ['shop.a'] });
+  unit('src/d', 'shop.d', { uses: ['shop.a'] });
+  recorded();
+  const { status, text } = run();
+  assert.equal(status, 1);
+  assert.equal(text.match(/in a circle/g).length, 3, text);
+  assert.doesNotMatch(text, /shop\.d: /);
+  unit('src/c', 'shop.c');
+  recorded();
+  passes();
+});
+
+test('rule 4: the code uses a unit that its spec does not name', () => {
+  const uses = (code, path = 'src/pay') => {
+    unit(path, 'shop.pay', { code });
+    recorded();
+    return run().text;
+  };
+  const found = /Rule 4 .*shop\.pay: uses shop\.cart in src\/pay\/src\/index\.ts/;
+  assert.match(uses("import { cart } from '../../cart/contract';\n"), found);
+  assert.match(uses("import type { Cart } from '../../cart/contract';\n"), found);
+  assert.match(uses("export * from '../../cart';\n"), found);
+  assert.match(uses("import {\n  cart,\n} from '../../cart/src/cart';\n"), found);
+  assert.match(uses("const cart = await import('../../cart/contract');\n"), found);
+  assert.match(uses("const cart = require('../../cart/contract');\n"), found);
+  assert.match(uses("import '../../cart/src/cart';\n"), found);
+  for (const harmless of ["import fs from 'node:fs';\n", "import { x } from './x';\n", "// import { cart } from '../../cart/contract';\n", "import { x } from '../../cartoon/x';\n"])
+    assert.doesNotMatch(uses(harmless), /shop\.pay: uses/, harmless);
+  unit('src/pay', 'shop.pay', { uses: ['shop.cart'], code: "import { cart } from '../../cart/contract';\n" });
+  recorded();
+  passes();
+});
+
+test('rule 4: tests may use what their unit does not', () => {
+  unit('src/pay', 'shop.pay');
+  put('src/pay/src/index.test.ts', "import { cart } from '../../cart/contract';\n");
+  put('src/pay/acceptance/pay.test.ts', "import { cart } from '../../cart/contract';\n");
+  recorded();
+  passes();
+});
+
+test('rule 4: a short name for a folder is followed, wherever it is written down', () => {
+  put('tsconfig.base.json', '{\n  // short names\n  "compilerOptions": { "baseUrl": ".", "paths": { "@cart": ["src/cart/src/cart.ts"], "@cart/*": ["src/cart/src/*"], }, },\n}\n');
+  unit('src/pay', 'shop.pay', { code: "import { cart } from '@cart';\n" });
+  recorded();
+  rejects(/shop\.pay: uses shop\.cart/);
+  unit('src/pay', 'shop.pay', { code: "import { cart } from '@cart/cart';\n" });
+  recorded();
+  rejects(/shop\.pay: uses shop\.cart/);
+  // The names can come from a file that another one extends, and they count from the place of that file.
+  rmSync(join(root, 'tsconfig.base.json'));
+  put('config/tsconfig.json', '{ "compilerOptions": { "paths": { "~cart/*": ["../src/cart/*"] } } }\n');
+  put('src/pay/tsconfig.json', '{ "extends": "../../config/tsconfig.json" }\n');
+  unit('src/pay', 'shop.pay', { code: "import { cart } from '~cart/contract';\n" });
+  recorded();
+  rejects(/shop\.pay: uses shop\.cart/);
+});
+
+test('rule 4: a package of the same repository is followed by its name', () => {
+  put('src/cart/package.json', '{ "name": "@shop/cart" }\n');
+  unit('src/pay', 'shop.pay', { code: "import { cart } from '@shop/cart/contract';\n" });
+  recorded();
+  rejects(/shop\.pay: uses shop\.cart/);
+  unit('src/pay', 'shop.pay', { code: "import { cart } from '@shop/cartoon';\n" });
+  recorded();
+  passes();
+});
+
+test('rule 4: what an outer unit imports from an inner one counts too', () => {
+  unit('src', 'shop.start', { code: "import { cart } from '../cart/contract';\n" });
+  recorded();
+  rejects(/shop\.start: uses shop\.cart/);
+  unit('src', 'shop.start', { uses: ['shop.cart'], code: "import { cart } from '../cart/contract';\n" });
+  recorded();
+  passes();
+});
+
+test('rule 7: an exception names units that exist', () => {
+  manifest(`${exception(8, day(30))}\n    units: [shop.cart, shop.gone]`);
+  rejects(/Rule 7 .*shop\.gone/);
+  manifest(`${exception(4, day(30))}\n    units: [shop.cart, src/cart/src/cart.ts]`);
+  passes();
+});
+
+test('the code of a unit is what a rebuild deletes, and never a unit inside it', () => {
+  unit('src/cart/src/discount', 'shop.discount');
+  put('src/cart/content/en.json', '{}\n');
+  put('src/cart/migrations/1.sql', 'select 1;\n');
+  put('src/cart/src/[slug] page.ts', 'export {};\n');
+  recorded();
+  const { status, stdout } = spawnSync(process.execPath, [script, 'code', 'shop.cart'], { cwd: root, encoding: 'utf8' });
+  assert.equal(status, 0);
+  assert.deepEqual(stdout.trim().split('\n').sort(), ['src/cart/src/[slug] page.ts', 'src/cart/src/cart.ts']);
+  assert.equal(run('code').status, 1);
+  assert.equal(run('code', 'shop.gone').status, 1);
+  assert.equal(run('code', 'shop.cart', 'shop.discount').status, 1);
+});
+
+test('the list says what every unit is for, what it uses and who uses it', () => {
+  put('src/cart/SPEC.md', '---\nid: shop.cart\nrisk: standard\n---\n\n## Purpose\n\nA buyer collects [things](../../x.md) | and\nkeeps them. More words that nobody needs here.\n\n## Requirements\n\n- CART-1  When asked, it answers.\n');
+  unit('src/pay', 'shop.pay', { uses: ['shop.cart', 'mail.send'] });
+  unit('lib/mail', 'mail.send');
+  put('docs/flows/checkout.md', '# From the cart to the receipt\n');
+  recorded();
+  assert.equal(run('list').status, 0);
+  const list = readFileSync(join(root, 'docs/units.md'), 'utf8');
+  assert.match(list, /3 units/);
+  assert.match(list, /^## mail$/m);
+  assert.match(list, /^## shop$/m);
+  assert.match(list, /\| \[shop\.cart\]\(\.\.\/src\/cart\/SPEC\.md\) \| A buyer collects things \\\| and keeps them\. \| standard \| \| shop\.pay \|/);
+  assert.match(list, /\| \[shop\.pay\]\(\.\.\/src\/pay\/SPEC\.md\) \| Somebody needs shop\.pay\. \| low \| mail\.send, shop\.cart \| \|/);
+  assert.match(list, /shop.*-->.*mail/s);
+  assert.match(list, /\[From the cart to the receipt\]\(flows\/checkout\.md\)/);
+  passes();
+});
+
+test('rule 6: a list that is out of date, whatever a formatter did to its table', () => {
+  unit('src/pay', 'shop.pay');
+  recorded();
+  run('list');
+  const file = join(root, 'docs/units.md');
+  const list = readFileSync(file, 'utf8');
+  writeFileSync(file, list.replaceAll(' | ', '   | ').replaceAll('---', '--------').replaceAll('\n', '\r\n'));
+  passes();
+  unit('src/pay', 'shop.pay', { purpose: 'Somebody pays.' });
+  recorded();
+  rejects(/Rule 6 .*docs\/units\.md: .*out of date/);
+  run('list');
+  passes();
+});
+
+test('rule 6: more than five units need a list, and fewer can do without', () => {
+  for (const name of ['a', 'b', 'c', 'd']) unit(`src/${name}`, `shop.${name}`);
+  recorded();
+  passes();
+  unit('src/e', 'shop.e');
+  recorded();
+  rejects(/Rule 6 .*docs\/units\.md: is missing/);
+  run('list');
+  passes();
+});
+
+test('the list for tools has the same units, with the record of each', () => {
+  unit('src/pay', 'shop.pay', { uses: ['shop.cart'] });
+  recorded();
+  const { status, stdout } = spawnSync(process.execPath, [script, 'list', '--json'], { cwd: root, encoding: 'utf8' });
+  assert.equal(status, 0);
+  const [cart, pay] = JSON.parse(stdout).units;
+  assert.deepEqual([cart.id, cart.folder, cart.risk, cart.used_by, cart.requirements], ['shop.cart', 'src/cart', 'standard', ['shop.pay'], ['CART-1']]);
+  assert.deepEqual([pay.uses, pay.record.built.model], [['shop.cart'], 'vendor/model-5']);
+  assert.equal(run('list', '--xml').status, 1);
+});
+
+test('a list is not written over a mistake that would make it wrong', () => {
+  unit('src/pay', 'shop.cart');
+  const { status, text } = run('list');
+  assert.equal(status, 1);
+  assert.match(text, /shop\.cart/);
+});
+
+test('of two short names that fit, the nearest file and then the longest name wins', () => {
+  unit('src/tax', 'shop.tax');
+  put('tsconfig.json', '{ "compilerOptions": { "paths": { "~/*": ["./src/cart/*"], "~/tax/*": ["./src/tax/*"], "~end/*/index": ["./src/tax/*"] } } }\n');
+  const used = (from) => {
+    unit('src/pay', 'shop.pay', { code: `import { x } from '${from}';\n` });
+    return [...run().text.matchAll(/shop\.pay: uses (\S+)/g)].map(([, id]) => id);
+  };
+  assert.deepEqual(used('~/contract'), ['shop.cart']);
+  assert.deepEqual(used('~/tax/src/index'), ['shop.tax']);
+  assert.deepEqual(used('~end/src/index'), ['shop.tax']);
+  assert.deepEqual(used('~end/src/other'), []);
+  assert.deepEqual(used('~other/src'), []);
+  put('src/pay/tsconfig.json', '{ "compilerOptions": { "paths": { "~/tax/*": ["../cart/*"] } } }\n');
+  assert.deepEqual(used('~/tax/src/index'), ['shop.cart']);
+  // A name counts only for files beside and below the file that has it.
+  put('src/tax/tsconfig.json', '{ "compilerOptions": { "paths": { "tax-only/*": ["./*"] } } }\n');
+  assert.deepEqual(used('tax-only/src'), []);
+});
+
+test('settings that cannot be read, or that extend each other, stop nothing', () => {
+  put('tsconfig.json', '{ "extends": "./tsconfig.base.json" }\n');
+  put('tsconfig.base.json', '{ "extends": ["./tsconfig", "./gone.json", "@shop/settings"] }\n');
+  put('src/pay/tsconfig.json', 'not JSON\n');
+  unit('src/pay', 'shop.pay', { code: "import { x } from '@cart';\n" });
+  recorded();
+  passes();
+});
+
+test('a package with several units does not say which one is meant, so nothing is claimed', () => {
+  put('src/lib/package.json', '{ "name": "lib" }\n');
+  unit('src/lib/one', 'lib.one');
+  unit('src/pay', 'shop.pay', { code: "import { x } from 'lib/one';\n" });
+  recorded();
+  rejects(/shop\.pay: uses lib\.one/);
+  unit('src/lib/two', 'lib.two');
+  recorded();
+  passes();
+  // A package inside a unit belongs to it.
+  put('src/cart/src/deep/package.json', '{ "name": "deep" }\n');
+  unit('src/pay', 'shop.pay', { code: "import { x } from 'deep';\n" });
+  recorded();
+  rejects(/shop\.pay: uses shop\.cart/);
+});
+
+const listed = () => {
+  assert.equal(run('list').status, 0);
+  return readFileSync(join(root, 'docs/units.md'), 'utf8');
+};
+
+test('the list draws the units of one area, or the areas when there are several', () => {
+  unit('src/a-last', 'shop.zoo', { uses: ['shop.cart'] });
+  unit('src/z-first', 'shop.art');
+  const one = listed();
+  assert.match(one, /n0\["shop\.art"\]\n  n1\["shop\.cart"\]\n  n2\["shop\.zoo"\]\n  n2 --> n1\n```/);
+  assert.deepEqual([...one.matchAll(/^\| \[([\w.]+)/gm)].map(([, id]) => id), ['shop.art', 'shop.cart', 'shop.zoo']);
+  assert.deepEqual(JSON.parse(run('list', '--json').text).units.map(({ id }) => id), ['shop.art', 'shop.cart', 'shop.zoo']);
+  unit('lib/mail', 'mail.send');
+  assert.doesNotMatch(listed(), /```mermaid/, 'areas that use nothing of each other need no drawing');
+  unit('src/a-last', 'shop.zoo', { uses: ['shop.cart', 'mail.send'] });
+  assert.match(listed(), /n0\["mail<br>1 unit"\]\n  n1\["shop<br>3 units"\]\n  n1 --> n0\n```/);
+});
+
+test('the list stays readable when a unit has many users, and when there are too many to draw', () => {
+  const names = Array.from({ length: 29 }, (_, index) => `u${index + 10}`);
+  for (const name of names) unit(`src/${name}`, `shop.${name}`, { uses: name < 'u15' ? ['shop.cart'] : [] });
+  const five = listed();
+  assert.match(five, /\| shop\.u10, shop\.u11, shop\.u12, shop\.u13, shop\.u14 \|/);
+  assert.match(five, /```mermaid/);
+  unit('src/u15', 'shop.u15', { uses: ['shop.cart'] });
+  assert.match(listed(), /\| 6 units \|/);
+  unit('src/u99', 'shop.u99');
+  assert.doesNotMatch(listed(), /```mermaid/);
+});
+
+test('a link in the list works for any folder name, also for the root of the repository', () => {
+  unit('app/(shop)/[slug] #1', 'shop.page');
+  unit('.', 'shop.root');
+  const list = listed();
+  assert.match(list, /\]\(\.\.\/app\/%28shop%29\/%5Bslug%5D%20%231\/SPEC\.md\)/);
+  assert.match(list, /\[shop\.root\]\(\.\.\/SPEC\.md\)/);
+});
+
+test('no list is written when a unit has no ID, or names one that does not exist', () => {
+  put('src/pay/SPEC.md', '---\nrisk: low\n---\n\n## Purpose\n\nTo pay.\n');
+  assert.equal(run('list').status, 1);
+  unit('src/pay', 'shop.pay', { uses: ['shop.gone'] });
+  assert.equal(run('list').status, 1);
+  unit('src/pay', 'shop.pay', { uses: ['shop.pay'] });
+  assert.equal(run('list').status, 1);
+  assert.throws(() => readFileSync(join(root, 'docs/units.md')));
+  unit('src/pay', 'shop.pay');
+  listed();
+});
+
+test('the code of a unit is not listed when two units have its ID', () => {
+  unit('src/pay', 'shop.cart');
+  assert.equal(run('code', 'shop.cart').status, 1);
+});
+
+test('the purpose in the list is the first sentence, wherever that ends', () => {
+  const shown = (purpose) => {
+    unit('src/pay', 'shop.pay', { purpose });
+    return /\[shop\.pay\]\([^)]*\) \| (.*?) \| low/.exec(listed())[1];
+  };
+  assert.equal(shown('To pay with a card, e.g. a blue one, at 2.5 percent. `src/pay.ts` does it.'), 'To pay with a card, e.g. a blue one, at 2.5 percent.');
+  assert.equal(shown('Who pays?\nEverybody does.'), 'Who pays?');
+  assert.equal(shown('To pay\n\nSomething else.'), 'To pay');
+  assert.equal(shown('Zaplatit. Číslo karty nikdo neuvidí.'), 'Zaplatit.');
 });

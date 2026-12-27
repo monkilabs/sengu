@@ -2,7 +2,7 @@
 id: area.unit-name        # stable; tests, traces and unit.json refer to it
 risk: standard            # critical, standard or low
 owner: team-or-person
-depends_on: []            # ids of other units
+depends_on: []            # ids of the units whose contracts it uses, never in a circle
 # shared: specs/name@1.2.0  # only if the requirements stand in a spec that several apps share
 ---
 
