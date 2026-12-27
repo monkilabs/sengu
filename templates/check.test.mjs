@@ -698,6 +698,8 @@ test('no list is written when a unit has no ID, or names one that does not exist
   assert.equal(run('list').status, 1);
   unit('src/pay', 'shop.pay', { uses: ['shop.gone'] });
   assert.equal(run('list').status, 1);
+  unit('src/pay', 'shop.pay', { uses: ['shop.pay'] });
+  assert.equal(run('list').status, 1);
   assert.throws(() => readFileSync(join(root, 'docs/units.md')));
   unit('src/pay', 'shop.pay');
   listed();
