@@ -2,15 +2,16 @@
   "id": "area.unit-name",
   "spec": null,
   "code": null,
+  "tests": null,
+  "rest": null,
   "built": {
     "model": null,
     "tool": null,
-    "date": null,
-    "generator": null,
-    "edited_by_hand": null
+    "date": null
   },
   "changed": null,
   "acceptance_tests_by": null,
+  "reviewed_by": null,
   "strength": null,
   "parts": {
     "tests": null,
