@@ -47,7 +47,7 @@ Tests can all pass on a product that is wrong. That's why a person has to approv
 
 A draft. The thresholds, score weights and priority formula are starting guesses. The [changelog](CHANGELOG.md) says what changed.
 
-One small project has followed it so far, three websites with 37 units. What happened there, including what went wrong, is in [Real-life scenarios](SCENARIOS.md).
+What happens when a project follows it, including what goes wrong, is in [Real-life scenarios](SCENARIOS.md).
 
 ## Start with one unit
 
