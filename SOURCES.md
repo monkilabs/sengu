@@ -2,10 +2,12 @@
 
 What [the manifesto](MANIFESTO.md) builds on. Our own experience is in [Real-life scenarios](SCENARIOS.md), with the field reports behind it.
 
-The rules started from the first four. Spec Kit separates the stable "what" from the flexible "how", DeepEval defines "good" before building, Documentation-Driven Development wants a project that can be rebuilt from its documents, and Apiiro treats model output as unproven until checked.
+The rules started from the first four. Spec Kit separates the stable "what" from the flexible "how", DeepEval defines "good" before building, Documentation-Driven Development wants a project that can be rebuilt from its documents, and Apiiro treats model output as unproven until checked. Chad Fowler's essays are the closest to what we ended up with. We found them only after version 0.5.
 
 ## Read as pages
 
+- Chad Fowler, *The Phoenix Architecture*: [Regenerative Software](https://chadfowler.com/regenerative-software/3majnyfydzs2y/), [The Deletion Test](https://chadfowler.com/regenerative-software/3md5ftetaes2e/), [The Regenerative Grain](https://chadfowler.com/regenerative-software/3mfai4nqg6224/), which is close to our unit, [Provenance Is the New Version Control](https://chadfowler.com/regenerative-software/3mcbiyal7jc2y/), and [the essay on what a system can't lose](https://chadfowler.com/regenerative-software/3mjfruwwuck2d/). His book [Regenerative Software](https://www.oreilly.com/library/view/regenerative-software/0642572383954/) is announced for April 2027. We know only its description
+- [The deletion-test skill](https://github.com/obie/skills) by obie, built on Fowler's book: delete a component, let several sessions rebuild it, compare them with the original. We read [its description](https://www.typingmind.com/skills/obie-deletion-test), with the numbers
 - [Apiiro: LLM-driven development](https://apiiro.com/glossary/llm-driven-development): validate output in CI, watch for drift and unfamiliar dependencies
 - [GitHub: Spec Kit](https://blog.github.com/ai-and-ml/generative-ai/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/): intent as the source of truth; specify, plan, tasks, implement
 - [DeepEval: eval-driven development](https://deepeval.com/blog/eval-driven-development): small, high-quality example sets
@@ -40,3 +42,8 @@ The rules started from the first four. Spec Kit separates the stable "what" from
 - [Ensembles of models for writing and repairing code](https://arxiv.org/abs/2510.21513), the abstract
 - [Do different models fail on the same tests?](https://arxiv.org/abs/2607.02808), most of it
 - [Entire](https://github.com/entireio/cli) and [Agent Note](https://dev.to/wasabeef/introducing-agent-note-saving-the-why-behind-ai-assisted-code-in-git-30a8), the pages that introduce them
+
+## The story of Ise
+
+- [Encyclopedia of Shinto, Kokugakuin University](https://d-museum.kokugakuin.ac.jp/eos/detail/?id=9063): what the word means, the first rebuilding in 690, the 124 years without one, and the empty plot
+- [Japan Tourism Agency on Ise Jingu](https://www.mlit.go.jp/tagengo-db/en/H30-00745.html): the new shrine beside the old one, when the old one is taken apart, the wood, the craft that is handed on, and the 62nd rebuilding in 2013

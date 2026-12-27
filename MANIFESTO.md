@@ -1,6 +1,6 @@
-# Manifesto for LLM-driven development
+# Sengu: a manifesto for rebuildable software
 
-An app is defined by its specs, contracts, acceptance tests, approved look and content, decisions and data. We keep those, and a better model can rebuild any part of the code from them.
+An app is defined by its specs, contracts, acceptance tests, approved look and content, decisions and data. We keep those, and any part of the code can be rebuilt from them, by a better model or by a person. The name comes from [a shrine that is built again every 20 years](README.md#the-shrine-that-is-always-new).
 
 "You" is a team that follows this, and "we" are its authors. Tools are named only as examples. This is a draft, and [The evidence is young](#the-evidence-is-young) says what we haven't tried.
 
@@ -525,7 +525,7 @@ If a spec takes longer to review than the code would, cut it. When Böckeler tri
 - **Ours** is [one small project](SCENARIOS.md#where-the-stories-come-from), and one trial with a spec that three other apps share.
 - **What we did there,** though not always to the end: specs with tested IDs, tests from separate sessions, records, mutation testing, one drill on three units, the approved example, and about half of the gates. The scenarios say where it slipped.
 - **What we haven't tried,** above all: the score, a model of another family, held-out tests, a benchmark of our own, faking outside services, and getting a spec out of existing code.
-- **Others** are at the same point. The [case study of rebuilt modules](https://arxiv.org/abs/2610.17197) covers two modules and one small model. The [rebuild experiments](https://arxiv.org/pdf/2608.23616) are the work of one author, who has withdrawn several claims, but none that we use. A [paper on disposable implementations](https://arxiv.org/abs/2611.04383) proposes much the same as we do, and says that its two examples don't show it to be safe or economical.
+- **Others** are at the same point. The [case study of rebuilt modules](https://arxiv.org/abs/2610.17197) covers two modules and one small model. The [rebuild experiments](https://arxiv.org/pdf/2608.23616) are the work of one author, who has withdrawn several claims, but none that we use. A [paper on disposable implementations](https://arxiv.org/abs/2611.04383) proposes much the same as we do, and says that its two examples don't show it to be safe or economical. The [deletion-test skill](https://github.com/obie/skills) deletes one component at a time, lets small models rebuild it and compares the results on hundreds of inputs. It has published a few such runs.
 
 As far as we found, nobody has yet shown this working across a large app over years. [SOURCES.md](SOURCES.md) lists what we read, and how closely.
 

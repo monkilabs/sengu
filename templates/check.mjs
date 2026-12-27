@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// The rules of the manifesto that a machine can check. Copy it into your repository and run it in CI.
+// The rules of Sengu, the manifesto for rebuildable software, that a machine can check.
+// Copy it into your repository and run it in CI.
 // It needs Node 22 or newer and nothing else. Port it if your project speaks another language.
 //
 //   node check.mjs                      checks everything, and exits with 1 on a problem

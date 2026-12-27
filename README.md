@@ -1,8 +1,26 @@
-# Manifesto for LLM-driven development
+# Sengu
 
-Keep the spec. Treat the code as something a better model can rebuild.
+**A manifesto for rebuildable software.** Keep the spec. Rebuild the code.
 
-**[Read the manifesto](MANIFESTO.md)**, or start with why it exists.
+**[Read the manifesto](MANIFESTO.md)**, or start with the story behind its name.
+
+## The shrine that is always new
+
+Ise, Japan's most important shrine, was first rebuilt in the year 690. Its main buildings today are from 2013.
+
+Every 20 years, carpenters build it again on the empty plot next door, to the same design and from new wood. The old shrine stays until the new one is finished. Then the deity moves across in a ceremony, and the old building is taken apart. That move is called *sengu* (遷宮, say "sen-goo").
+
+What lasts at Ise isn't the wood. We want to look after software the same way:
+
+| At Ise | In software |
+| --- | --- |
+| The design outlives the wood | The spec outlives the code |
+| The new shrine goes up beside the old one, and the deity moves only when it's finished | The new version is built beside the old one, and replaces it only if it isn't worse |
+| Building it again and again hands the craft on to the next generation | Rebuilding a part on purpose shows whether what we wrote down is enough |
+
+It hasn't always gone to plan. Wars once stopped the rebuilding for 124 years, and then it started again. There is also one difference. Ise wants the same shrine again, and we want better code that keeps every promise of the old.
+
+Sengu is a living religious ceremony. We borrow the word with respect, and we have no connection with the shrine. [Where the story comes from](SOURCES.md#the-story-of-ise).
 
 ## Why we wrote this
 
@@ -24,7 +42,15 @@ This was already true when people wrote all the code. Models make it worse, beca
 
 Turn it around. The app is defined by what we would need to build it again: its requirements, contracts, acceptance tests, approved look and content, decisions and data. We keep those and look after them. The code is built from them, and any part of it can go when a better version is ready.
 
-Others have [parts of this](SOURCES.md). Spec Kit, eval-driven development and Documentation-Driven Development all put something before the code. We didn't find three things we needed: proof that a rebuild works, a record of which model wrote what, and a way to pick what to rebuild first. So we wrote them down, together with the rules they depend on.
+We aren't the only ones who think so. The closest is Chad Fowler with [Regenerative Software](https://chadfowler.com/regenerative-software/3majnyfydzs2y/): the code is meant to be thrown away, and what stays is the spec, the tests that judge any version of the code, the boundaries, and the record of where the code came from. We found his essays after we had written our rules, and we agree with most of what we read.
+
+What we add is how to do it in a project, week after week:
+
+- **The deletion is real, and it has a date.** His [deletion test](https://chadfowler.com/regenerative-software/3md5ftetaes2e/) asks you to imagine that the code is gone, and [a skill built on it](https://github.com/obie/skills) deletes one component for real when you ask it to. Here a unit is deleted and rebuilt every month, and a script complains when that is late.
+- **Somebody else writes the tests.** The essays we read don't say who should. Here the writer never marks its own work.
+- **A score says what to rebuild first,** and when to leave the code alone.
+
+Spec Kit, eval-driven development and Documentation-Driven Development put something before the code too. [Sources](SOURCES.md) has all of them.
 
 ### How it tackles each problem
 
@@ -37,7 +63,7 @@ Others have [parts of this](SOURCES.md). Spec Kit, eval-driven development and D
 | Nobody knows what to replace first | Every unit records the model that built it and gets a score. Weak code that matters most comes first | 9, 10 |
 | Nobody dares to delete code | We delete a unit on purpose and rebuild it, to see whether the spec was good enough. The new version ships only if it isn't worse than the old one | 4, 11 |
 
-It is written for any team that builds software with models. It doesn't depend on a company, language, framework or model vendor.
+It is written for any team that wants to be able to rebuild its software. Models write most of the code today, but the rules hold for code that people write, too. Nothing here depends on a company, language, framework or model vendor.
 
 ### What it doesn't solve
 

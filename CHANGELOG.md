@@ -2,6 +2,17 @@
 
 Rules keep their numbers, so an exception still points at the right one.
 
+## A name, December 2026
+
+The manifesto is called Sengu now. No rule has changed, so the version is still 0.5, and a project's `manifest.yaml` stays as it is.
+
+| Change | Because |
+| --- | --- |
+| "Manifesto for LLM-driven development" is now "Sengu: a manifesto for rebuildable software" | It was never only about language models, and others already use the short form LLMDD |
+| [The story behind the name](README.md#the-shrine-that-is-always-new) opens the README | It explains the idea before the first rule does |
+| The README credits Chad Fowler, and says what we add to his work | We hadn't known his essays, and they are the closest to ours |
+| We no longer say that nobody proves a rebuild | [Somebody does](SOURCES.md#read-as-pages) |
+
 ## 0.5, December 2026
 
 After the comments of several readers. One had followed the work. The others were models that had never heard of it, and listed every gap, contradiction and repetition. The text has a new order: the rules, what a unit needs, how to change and rebuild one, and only then the details.
