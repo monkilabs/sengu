@@ -2,9 +2,9 @@
 
 Rules keep their numbers, so an exception still points at the right one.
 
-## A name, December 2026
+## 0.6, December 2026
 
-The manifesto is called Sengu now. No rule has changed, so the version is still 0.5, and a project's `manifest.yaml` stays as it is.
+The manifesto is called Sengu now, and units have a structure that a script can draw and check. To move from 0.5, copy `check.mjs` again and run it. It says which specs name the wrong units. Then run it with `list`.
 
 | Change | Because |
 | --- | --- |
@@ -12,6 +12,10 @@ The manifesto is called Sengu now. No rule has changed, so the version is still 
 | [The story behind the name](README.md#the-shrine-that-is-always-new) opens the README | It explains the idea before the first rule does |
 | The README credits Chad Fowler, and says what we add to his work | We hadn't known his essays, and they are the closest to ours |
 | We no longer say that nobody proves a rebuild | [Somebody does](SOURCES.md#read-as-pages) |
+| [A unit never contains another one](MANIFESTO.md#what-a-unit-is), though its folder may lie inside another's | Nothing said so. A rebuild of the outer unit, taken literally, would have deleted the inner ones |
+| `check.mjs code` lists what a rebuild deletes | The files that stay shouldn't depend on how somebody reads a sentence |
+| `check.mjs list` writes `docs/units.md`, and the check fails when it's old | A person asked where the list of units was, and there was none |
+| The check compares `depends_on` with the imports, and finds unknown units, shared IDs and circles | [34 of 39 specs were wrong](SCENARIOS.md#the-wrong-neighbours) |
 
 ## 0.5, December 2026
 

@@ -93,7 +93,7 @@ We haven't tried all of this ourselves: our own units were new, so none got its 
 | [`MANIFESTO.md`](MANIFESTO.md) | What a unit is, the 14 rules, and how to follow them |
 | [`SCENARIOS.md`](SCENARIOS.md) | Short stories of what happened, and which rule each one is about |
 | [`DIRECTIONS.md`](DIRECTIONS.md) | Ideas that we haven't tried, such as keeping the conversation with each commit |
-| [`templates/`](templates/) | The spec and the record of a unit, a project's [`manifest.yaml`](templates/manifest.yaml), and [`check.mjs`](templates/check.mjs). That script checks open questions, tests, records and exceptions (rules 1, 2, 4, 7, 8 and 9). It needs Node 22 or newer and nothing else |
+| [`templates/`](templates/) | The spec and the record of a unit, a project's [`manifest.yaml`](templates/manifest.yaml), and [`check.mjs`](templates/check.mjs). That script checks open questions, tests, the structure of units, records and exceptions (rules 1, 2, 4, 6, 7, 8 and 9), and writes the list of all units. It needs Node 22 or newer and nothing else |
 | [`reports/`](reports/) | The field reports behind the stories, with all numbers |
 | [`SOURCES.md`](SOURCES.md) | What others wrote, and how closely we read it |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed from version to version, and why |

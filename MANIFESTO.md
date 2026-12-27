@@ -26,6 +26,12 @@ The size is right when three things are true:
 - **Others use it only through its contract.** Nobody reaches behind it.
 - **One session can rebuild it in one go.** As a guide, that's five to a dozen requirements.
 
+**A unit never contains another unit.** Units stand side by side and use each other through their contracts. One that grows too big is split into neighbours.
+
+- **Folders may lie inside each other,** as features do under the wiring of an app. That says only where things are. Every file belongs to the innermost unit, so rebuilding the outer one leaves the inner ones alone.
+- **A spec names the units it uses,** under `depends_on`. The code can't be the only place that knows, because it can go.
+- **No circles.** Two units that use each other are one unit, or share something that belongs in a third.
+
 ## Words
 
 | Word | Meaning here |
@@ -126,7 +132,7 @@ People read code only when a gate, a review or an incident points at it.
 When you have time for a rebuild, take the unit with the highest [priority](#what-gets-rebuilt-first), as long as that's 1 or more (a guess to start with). Otherwise the code stays as it is.
 
 1. **Strengthen the tests first,** while the old code still runs. If the mutation score is under the floor, improve the spec and the acceptance tests. This step matters most: a [case study](https://arxiv.org/abs/2610.17197) suggests that a rebuild keeps only what the tests exercise. Then work out the priority again. If it has dropped under 1, you're done.
-2. **Start fresh.** A new session gets what a change gets, in a copy of the repo without its history and without the old `src/`.
+2. **Start fresh.** A new session gets what a change gets, in a copy of the repo without its history and without the unit's old code. `check.mjs code` lists the files that go, and leaves out the units inside the folder. Settings of the build tools may stay.
 3. **Run every gate,** the held-out tests included.
 4. **Compare old and new** on the same recorded and generated inputs, and open the new version with data that the old one saved. Each difference is a bug, a missing requirement, or an accident that you [dropped on purpose](#getting-a-spec-out-of-existing-code). Only this step finds what users rely on and nobody wrote down.
 5. **Decide.** The new one replaces the old one only if it isn't worse (rule 11). If it loses, the unit waits for a better spec or a newer model.
@@ -172,6 +178,7 @@ features/password-reset/
 
 - A spec goes in the lowest folder that contains everything it describes. A flow across several units gets one in `docs/flows/`, and its tests are end-to-end tests.
 - The contract is written in the unit's language, or in OpenAPI or JSON Schema at a system boundary.
+- All units stand in one list, `docs/units.md`: what each is for, its risk, what it uses and who uses it. `check.mjs list` writes it from the specs, and nobody edits it. With `--json` it prints the same for tools, with each unit's record.
 - What a project decides for itself stands in [`manifest.yaml`](templates/manifest.yaml), at the root of its repo: the version of this document that it follows, its exceptions, its last drill and its floors.
 
 ### What a spec contains
@@ -319,6 +326,8 @@ Only [`check.mjs`](templates/check.mjs) comes with this document. The other gate
 | Fails first | The test of a new or changed behaviour already passes on the old code | 2 | |
 | Rebuild drill | There are more than five units, and the last drill is missing or over a month old | 4 | `check.mjs` |
 | Stray code | A file lies in no unit | 4 | `check.mjs`, for the folders that `manifest.yaml` names |
+| Structure | A unit has no ID of its own or doesn't say what it's for, a spec names a unit that doesn't exist or leaves out one that the code uses, or units use each other in a circle | 4 | `check.mjs`. It reads the code only in JavaScript and TypeScript |
+| List of units | It's older than the specs, or missing with more than five units | 6 | `check.mjs` |
 | Generated files | Rerunning a [generator](#generators) changes a file it owns, assistant instructions included | 5, 6 | The generator |
 | Duplication and dead code | Copied or unused code grows | 5, 6 | jscpd, Knip, Vulture |
 | Sourced facts | A fact that the product tells its users isn't kept as data, with its source and the day somebody checked it | 6 | |
@@ -339,7 +348,7 @@ Gates that no single rule asks for:
 | Mutation score | Changed code is under the floor for its risk | StrykerJS, PIT, mutmut, cargo-mutants |
 | End-to-end | An affected flow fails, or no test ran | Playwright, Cypress |
 | Contract break | A contract that others outside the repo use changes incompatibly | oasdiff, API Extractor, Buf |
-| Module boundaries | A package imports what it shouldn't | dependency-cruiser, ArchUnit, import-linter |
+| Module boundaries | A package imports what it shouldn't. In a language that `check.mjs` can't read, also a unit that its spec doesn't name | dependency-cruiser, ArchUnit, import-linter |
 | New dependency | No decision record covers it | |
 | Speed and size | A limit in a spec is exceeded | Lighthouse CI, size-limit, k6 |
 | Types and lint | Any error, accessibility rules included | The language's own checker and linter |
@@ -489,7 +498,7 @@ A future model also needs:
 
 - **A one-command start.** The app runs with test data and no human steps.
 - **Realistic data without real people.** Consistent fakes in the shape of the real data are also the inputs for comparing old and new code.
-- **A generated map.** One `units.json` lists every unit with its spec, dependencies, users and score.
+- **A map.** The [list of units](#where-things-live) shows what there is and what hangs on what.
 - **Thin wrappers around vendors.** Payments, email and model APIs each sit behind a contract of yours, so one can be replaced alone.
 - **Prompts and instructions with an expiry.** They are in version control, each with a note that says which model it was tuned for. When a new model arrives, test each one again and delete what it no longer needs.
 - **Plain formats.** Markdown, JSON and OpenAPI, never locked in a vendor's tool.
@@ -539,7 +548,7 @@ As far as we found, nobody has yet shown this working across a large app over ye
 6. **[Rebuild](#rebuilding-a-unit) the unit with the highest priority.** Done when it has run in production for one release and its whole score is at least as high as before.
 7. **Extend to other projects,** one at a time.
 
-This is version 0.5. Move to a newer one on purpose, as you would upgrade a dependency, and give somebody the job.
+This is version 0.6. Move to a newer one on purpose, as you would upgrade a dependency, and give somebody the job.
 
 ### Is it worth it?
 

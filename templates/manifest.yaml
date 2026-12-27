@@ -5,7 +5,7 @@
 #
 # check.mjs reads code, last_rebuild and exceptions. The other lines are for your own gates.
 
-manifesto: "0.5"             # the version of MANIFESTO.md the project follows
+manifesto: "0.6"             # the version of MANIFESTO.md the project follows
 language: typescript         # the default, from its decision record; a second one needs a record too
 code: []                     # folders in which every file has to belong to a unit, such as [src]. Empty means that nobody checks it
 
