@@ -720,3 +720,12 @@ test('the purpose in the list is the first sentence, wherever that ends', () => 
   assert.equal(shown('To pay\n\nSomething else.'), 'To pay');
   assert.equal(shown('Zaplatit. Číslo karty nikdo neuvidí.'), 'Zaplatit.');
 });
+
+test('a copy says how to call it, and the help and the version need no repository that is in order', () => {
+  put('scripts/rules.mjs', readFileSync(script, 'utf8'));
+  put('src/cart/src/cart.ts', 'export const cart = [1];\n');
+  const copy = (...args) => spawnSync(process.execPath, ['scripts/rules.mjs', ...args], { cwd: root, encoding: 'utf8' });
+  assert.match(copy().stderr, /shop\.cart: has changed .*Run: node scripts\/rules\.mjs record$/m);
+  put('src/cart/unit.json', 'not JSON');
+  for (const word of ['--help', '-h', 'help', '--version', '-v']) assert.equal(copy(word).status, 0, word);
+});

@@ -1,42 +1,60 @@
 #!/usr/bin/env node
-// The rules of Sengu, the manifesto for rebuildable software, that a machine can check.
-// Copy it into your repository and run it in CI.
-// It needs Node 22 or newer and nothing else. Port it if your project speaks another language.
+// Sengu checks the rules of the manifesto for rebuildable software that a machine can check.
+// https://github.com/monkilabs/sengu
 //
-//   node check.mjs                      checks everything, and exits with 1 on a problem
-//   node check.mjs --records-after-merge
-//                                       leaves out rules 8 and 9, for a project where a job writes unit.json
-//                                       after the merge. That job then runs this script without the option
-//   node check.mjs record [--model vendor/model-5 --tool agent@3] [--tests-by vendor/model-7] [--reviewed-by vendor/model-6] [--rebuilt] [--date 2026-12-26] [unit.id …]
-//                                       writes unit.json for every unit in whose folder something has changed,
-//                                       or for the units you name
-//   node check.mjs list                 writes docs/units.md: every unit, what it's for, what it uses and who uses it
-//   node check.mjs list --json          prints the same for tools, with the record of each unit
-//   node check.mjs code unit.id         prints the files of a unit that a rebuild deletes, without the units inside its folder.
-//                                       To delete them: node check.mjs code unit.id | git --literal-pathspecs rm -q --pathspec-from-file=-
+// Run it at the root of your repository:
 //
-// --model and --tool say who wrote the code. They aren't needed when the code hasn't changed.
-// --rebuilt says that the code was written anew, so its author and its age count from now. It needs the names of the units. Without it, a new author is only the last
-// one who changed the unit. --date is for code that is older than today.
-// --tests-by says who wrote the acceptance tests, or checked all of them. It has to be said again when they have changed. Write "same session" if it was the session that wrote the code.
-// A low-risk unit without tests doesn't need it. --reviewed-by is for critical units, and counts for this change only.
+//   sengu                       checks everything, and exits with 1 on a problem
+//   sengu --records-after-merge
+//                               leaves out rules 8 and 9, for a project where a job writes unit.json after
+//                               the merge. That job then runs Sengu without the option
+//   sengu list                  writes docs/units.md: every unit, what it's for, what it uses and who uses it
+//   sengu list --json           prints the same for tools, with the record of each unit
+//   sengu code unit.id          prints the files of a unit that a rebuild deletes, without the units inside its
+//                               folder. To delete them:
+//                               sengu code unit.id | git --literal-pathspecs rm -q --pathspec-from-file=-
+//   sengu record [options] [unit.id ...]
+//                               writes unit.json for every unit in whose folder something has changed, or for
+//                               the units you name
+//   sengu --help, sengu --version
 //
-// Write models as maker/model, such as vendor/model-5: a critical unit needs its tests and its review from another maker.
-// Without a maker, the part before the first hyphen counts as one. Code that a person wrote has the model person/their-name,
-// and two people count as two makers. Code of an author that nobody knows has the model "unknown".
+// Options of record:
+//
+//   --model vendor/model-5      who wrote the code. Not needed when the code hasn't changed
+//   --tool agent@3              with which tool
+//   --tests-by vendor/model-7   who wrote the acceptance tests, or checked all of them. Needed again when they
+//                               have changed. Write "same session" if it was the session that wrote the code.
+//                               A low-risk unit without tests doesn't need it
+//   --reviewed-by vendor/model-6
+//                               for critical units. Counts for this change only
+//   --rebuilt                   the code was written anew, so its author and its age count from now. Needs the
+//                               names of the units. Without it, a new author is only the last one who changed it
+//   --date 2026-12-26           for code that is older than today
+//
+// Write models as maker/model, such as vendor/model-5: a critical unit needs its tests and its review from
+// another maker. Without a maker, the part before the first hyphen counts as one. Code that a person wrote has
+// the model person/their-name, and two people count as two makers. Code of an author that nobody knows has the
+// model "unknown".
 //
 // In a Git repository it looks at every file that Git doesn't ignore. Names that start with a dot are left out.
 // A SPEC.md under a folder called templates is no unit.
 //
-// Which units a unit uses stands in its spec, because the code can go. In JavaScript and TypeScript this script reads the imports,
-// and says when the spec leaves one out: relative ones, short names from tsconfig.json or jsconfig.json, and packages of the
-// same repository that are one unit. For another language, let the gate for module boundaries do it. It can't tell when a spec
-// names a unit that the code no longer needs.
+// Which units a unit uses stands in its spec, because the code can go. In JavaScript and TypeScript, Sengu reads
+// the imports, and says when the spec leaves one out: relative ones, short names from tsconfig.json or
+// jsconfig.json, and packages of the same repository that are one unit. For another language, let the gate for
+// module boundaries do it. It can't tell when a spec names a unit that the code no longer needs.
+//
+// It needs Node 22 or newer and nothing else. You can also copy this file into your repository: then it's
+// "node check.mjs" instead of "sengu".
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+/** The same as in package.json, for a copy that has none beside it. */
+const VERSION = '0.6.0';
+const HOME = 'https://github.com/monkilabs/sengu';
 /** Outside a Git repository nobody can say which folders are generated, so these are taken to be. */
 const GENERATED = new Set(['node_modules', 'dist', 'build', 'out', 'coverage']);
 const DRILL_DAYS = 31;
@@ -55,9 +73,23 @@ const ID = /^- ([A-Z][A-Z0-9]*-A?\d+)\b/gm;
 const isOpen = (text) => /\bOPEN:/.test(text.replaceAll('`OPEN: …`', ''));
 
 const root = process.cwd();
+/** How to call it here: by its name when npm installed it, by its path when it was copied. */
+const self = /[\\/](node_modules[\\/].*|sengu)$/.test(process.argv[1]) ? 'npx sengu' : `node ${relative(root, process.argv[1]).split(sep).join('/')}`;
 const today = new Date().toISOString().slice(0, 10);
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const hash = (text) => `sha256:${createHash('sha256').update(text).digest('hex').slice(0, 16)}`;
+
+// These two work anywhere, so they come before the first look at the repository.
+if (['--help', '-h', 'help'].includes(process.argv[2])) {
+  // The comment at the top of this file is the help.
+  const lines = read(fileURLToPath(import.meta.url)).split('\n').slice(1);
+  console.log(lines.slice(0, lines.findIndex((line) => !line.startsWith('//'))).map((line) => line.replace(/^\/\/ ?/, '')).join('\n'));
+  process.exit(0);
+}
+if (['--version', '-v'].includes(process.argv[2])) {
+  console.log(VERSION);
+  process.exit(0);
+}
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -185,7 +217,7 @@ else if (command === 'list' && (!rest.length || (rest.length === 1 && rest[0] ==
 else if (command === 'code' && rest.length === 1) code(rest[0]);
 else if (command === undefined || (command === '--records-after-merge' && !rest.length)) check(command === undefined);
 else {
-  console.error(`Unknown: ${process.argv.slice(2).join(' ')}. The first lines of this script say what it takes.`);
+  console.error(`Unknown: ${process.argv.slice(2).join(' ')}. What it takes: ${self} --help`);
   process.exit(1);
 }
 
@@ -295,7 +327,7 @@ function listText() {
   const cell = (text) => text.replaceAll('|', '\\|');
   const link = (path) => path.split('/').map((name) => encodeURIComponent(name).replaceAll('(', '%28').replaceAll(')', '%29')).join('/');
   const lines = [
-    '<!-- Written by "check.mjs list" from the SPEC.md files. Change those and run it again. -->',
+    `<!-- Generated by Sengu (${HOME}) from the SPEC.md files. Change those, and generate it again. -->`,
     '',
     '# Units',
     '',
@@ -421,7 +453,7 @@ function check(withRecords) {
   const problems = [];
   const report = (rule, where, text) => problems.push({ rule, where, text });
   const manifest = readManifest();
-  if (!manifest) report(7, 'manifest.yaml', 'is missing. Copy it from templates/manifest.yaml.');
+  if (!manifest) report(7, 'manifest.yaml', `is missing. Copy it from ${HOME}/blob/main/templates/manifest.yaml`);
 
   for (const [index, exception] of (manifest?.exceptions ?? []).entries()) {
     const missing = ['owner', 'reason', 'until'].filter((name) => !exception[name]);
@@ -450,7 +482,7 @@ function check(withRecords) {
   problems.push(...structure());
   if (units.length > FEW_UNITS || existsSync(join(root, LIST))) {
     const old = existsSync(join(root, LIST)) ? loosely(read(join(root, LIST))) : null;
-    if (old !== loosely(listText())) report(6, LIST, `${old === null ? 'is missing' : 'is out of date'}. Run this script with "list".`);
+    if (old !== loosely(listText())) report(6, LIST, `${old === null ? 'is missing' : 'is out of date'}. Run: ${self} list`);
   }
   const known = new Map();
   const asks = (where, text) => isOpen(text) && report(1, where, 'has an open question. Ask a person, and write the answer into the spec.');
@@ -478,9 +510,9 @@ function check(withRecords) {
     const blank = ['spec', 'code', 'acceptance_tests_by'].filter((name) => !record?.[name]);
     for (const name of unit.coded ? ['model', 'tool', 'date'] : []) if (!record?.built?.[name]) blank.push(`built.${name}`);
     const changed = changesOf(unit).map((part) => ({ tests: 'acceptance tests', rest: 'contract, content or migrations' })[part] ?? part);
-    if (!record) report(9, unit.id, 'has no unit.json. Run this script with "record".');
-    else if (blank.length) report(9, unit.id, `has a blank record: ${blank.join(', ')}. Run this script with "record".`);
-    else if (changed.length) report(9, unit.id, `has changed since its record was written (${changed.join(', ')}). Run this script with "record".`);
+    if (!record) report(9, unit.id, `has no unit.json. Run: ${self} record`);
+    else if (blank.length) report(9, unit.id, `has a blank record: ${blank.join(', ')}. Run: ${self} record`);
+    else if (changed.length) report(9, unit.id, `has changed since its record was written (${changed.join(', ')}). Run: ${self} record`);
 
     const tester = record?.acceptance_tests_by;
     if (tester === SAME) report(8, unit.id, 'was tested by the session that wrote its code.');
