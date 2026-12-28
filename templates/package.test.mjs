@@ -72,3 +72,18 @@ test('the start in the README works as it is written', () => {
   assert.match(sengu('code', 'shop.basket').text, /^src\/basket\/src\/basket\.js$/m);
   assert.match(sengu('nonsense').text, /npx sengu --help/);
 });
+
+test('where it is not installed, it never tells anybody to run a package of another name', () => {
+  // The way npx keeps a package that a project doesn't have.
+  const elsewhere = mkdtempSync(join(tmpdir(), 'sengu-npx-'));
+  const project = mkdtempSync(join(tmpdir(), 'sengu-none-'));
+  try {
+    mkdirSync(join(elsewhere, 'node_modules', '@monkilabs', 'sengu'), { recursive: true });
+    const script = join(elsewhere, 'node_modules', '@monkilabs', 'sengu', 'check.mjs');
+    writeFileSync(script, readFileSync(join(here, 'check.mjs')));
+    const { stderr } = spawnSync(process.execPath, [script, 'nonsense'], { cwd: project, encoding: 'utf8' });
+    assert.match(stderr, /: npx @monkilabs\/sengu --help$/m);
+  } finally {
+    for (const dir of [elsewhere, project]) rmSync(dir, { recursive: true, force: true });
+  }
+});

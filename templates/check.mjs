@@ -44,8 +44,9 @@
 // jsconfig.json, and packages of the same repository that are one unit. For another language, let the gate for
 // module boundaries do it. It can't tell when a spec names a unit that the code no longer needs.
 //
-// It needs Node 22 or newer and nothing else. You can also copy this file into your repository: then it's
-// "node check.mjs" instead of "sengu".
+// It needs Node 22 or newer and nothing else. Where the package @monkilabs/sengu is installed, put npx before
+// each command. Without installing it, say "npx @monkilabs/sengu" instead of "sengu". You can also copy this file
+// into your repository: then it's "node check.mjs".
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -73,8 +74,13 @@ const ID = /^- ([A-Z][A-Z0-9]*-A?\d+)\b/gm;
 const isOpen = (text) => /\bOPEN:/.test(text.replaceAll('`OPEN: …`', ''));
 
 const root = process.cwd();
-/** How to call it here: by its name when npm installed it, by its path when it was copied. */
-const self = /[\\/](node_modules[\\/].*|sengu)$/.test(process.argv[1]) ? 'npx sengu' : `node ${relative(root, process.argv[1]).split(sep).join('/')}`;
+/**
+ * How to call it here. The short name works only where the package is installed: without it, npx would look for a
+ * package called sengu, and that isn't this one. A copy goes by its path.
+ */
+const isPackage = /[\\/](node_modules[\\/].*|sengu)$/.test(process.argv[1]);
+const isInstalled = existsSync(join(root, 'node_modules', '@monkilabs', 'sengu'));
+const self = !isPackage ? `node ${relative(root, process.argv[1]).split(sep).join('/')}` : isInstalled ? 'npx sengu' : 'npx @monkilabs/sengu';
 const today = new Date().toISOString().slice(0, 10);
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const hash = (text) => `sha256:${createHash('sha256').update(text).digest('hex').slice(0, 16)}`;

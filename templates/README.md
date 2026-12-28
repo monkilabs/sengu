@@ -23,7 +23,7 @@ A unit is a folder with a `SPEC.md`: the smallest part of the app that you could
 1. Install it with a fixed version, so that a new one never surprises your CI:
 
    ```bash
-   npm install --save-dev --save-exact sengu
+   npm install --save-dev --save-exact @monkilabs/sengu
    ```
 
 2. Put a `manifest.yaml` at the root of your repository. There's [a template with all settings](https://github.com/monkilabs/sengu/blob/main/templates/manifest.yaml). This is enough for a start:
@@ -69,6 +69,8 @@ A unit is a folder with a `SPEC.md`: the smallest part of the app that you could
 Then run `npx sengu` in your CI on every pull request. It exits with 1 when it finds a problem.
 
 ## Commands
+
+Put `npx` before them where the package is installed. Anywhere else, `npx @monkilabs/sengu` does the same as `sengu`.
 
 | Command | What it does |
 | --- | --- |
