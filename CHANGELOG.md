@@ -14,6 +14,8 @@ Easier to start with. A reader who had never seen Sengu tried it on a small proj
 | A comment or a skipped test no longer counts as a test | One line with three IDs in a comment made three requirements look tested |
 | A requirement counts also in bold, with `*`, with a number or in a table, and the check names one without an ID or without a text | `- **BAS-1** …` was no requirement at all, and nothing said so |
 | A unit that others import from needs a contract, unless its risk is low. A `contract.md` names what they use | The contract could be deleted, and the check still found 0 problems |
+| The test and the contract that `init` writes count only once somebody has filled them in | They made an empty unit look finished |
+| `record` points at the tests when a requirement has changed and they haven't. What it prints to copy has blanks in place of names | A changed number went green without a look, and an example's name was recorded as the author |
 | Typing errors in `manifest.yaml` are found: a folder that doesn't exist, an unknown rule, a missing colon | The setting was ignored, without a word |
 | `sengu record --correct` repairs a wrong author, and a run that changes nothing says so | A second try with the right name did nothing, without a word |
 | `sengu record` asks for everything it needs at once, with an example. A person and an unknown author need no `--tool` | It took one failed run for each missing answer |

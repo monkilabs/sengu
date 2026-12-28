@@ -43,7 +43,7 @@ function project() {
   cpSync(join(root, 'templates/check.mjs'), join(dir, 'node_modules/@monkilabs/sengu/check.mjs'));
   const sh = (command, cwd = dir) => {
     const script = join(dir, 'node_modules/@monkilabs/sengu/check.mjs');
-    const { status, stdout, stderr } = spawnSync('bash', ['-euo', 'pipefail', '-c', `npx() { shift; ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"; }\n${command}`], { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@example.com' } });
+    const { status, stdout, stderr } = spawnSync('bash', ['-euo', 'pipefail', '-c', `npm() { :; }; npx() { shift; ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"; }\n${command}`], { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@example.com' } });
     return { status, text: stdout + stderr };
   };
   assert.equal(sh('git init -q && git add -A && git commit -qm start').status, 0);
@@ -74,6 +74,7 @@ test('the first unit goes step by step as START.md says, up to the copy without 
     const all = blocks('START.md').filter(({ kind }) => kind === 'bash').map(({ text }) => text);
     const command = (start) => all.find((text) => text.startsWith(start)) ?? assert.fail(start);
     assert.equal(sh(command('npx @monkilabs/sengu init')).status, 0);
+    writeFileSync(join(dir, 'src/basket/contract.md'), '- `addItem(basket, item)` of `basket.js` returns a new basket.\n');
     const spec = join(dir, 'src/basket/SPEC.md');
     writeFileSync(spec, readFileSync(spec, 'utf8').replace('One sentence: who needs this, and what they can do with it.', 'A buyer collects things.').replace('OPEN: When …, it …', 'When a thing is added, it is in the basket.'));
     put('src/basket/acceptance/basket.test.js', "test('BAS-1 a thing that is added is there', () => {});\n");
@@ -88,10 +89,16 @@ test('the first unit goes step by step as START.md says, up to the copy without 
     assert.equal(existsSync(join(copy, 'src/shop.js')), true);
     writeFileSync(join(copy, 'src/basket/basket.js'), 'export const addItem = (basket, item) => basket.concat(item);\n');
     writeFileSync(join(copy, 'src/basket/helper.js'), 'export {};\n');
-    const rebuilt = sh(all.find((text) => text.includes('record --rebuilt')));
+    // What was missing is in the spec by now, and the copy still has the old one.
+    writeFileSync(spec, readFileSync(spec, 'utf8').replace(/^(- BAS-1.*)$/m, '$1\n- BAS-2  The old basket stays as it is.'));
+    put('src/basket/acceptance/two.test.js', "test('BAS-2 the old one stays', () => {});\n");
+    const rebuilt = sh(all.find((text) => text.includes('record --rebuilt')).replace('record --rebuilt', 'record --rebuilt --tests-by b/1'));
     assert.equal(rebuilt.status, 0, rebuilt.text);
     assert.match(readFileSync(join(dir, 'src/basket/basket.js'), 'utf8'), /concat/);
     assert.equal(existsSync(join(dir, 'src/basket/helper.js')), true);
+    assert.match(readFileSync(spec, 'utf8'), /BAS-2/);
+    assert.equal(existsSync(join(dir, 'src/basket/acceptance/two.test.js')), true);
+    assert.match(sh('npx @monkilabs/sengu').text, /Requirements: 2\. Problems: 0\./);
     assert.match(rebuilt.text, /basket: built by vendor\/model-5/);
   } finally {
     clean();

@@ -29,8 +29,8 @@ npx @monkilabs/sengu
 
 ```text
 Rule 1 (the spec)  basket: has an open question. Ask a person, and write the answer over "OPEN:" in src/basket/SPEC.md.
-Rule 2 (requirements and tests)  basket: BAS-2 has no test in acceptance/. Name it in the title of one.
-Rule 9 (who wrote it)  basket: has no unit.json. Run: npx @monkilabs/sengu record
+Rule 2 (requirements and tests)  basket: BAS-2 has no test in acceptance/. Name it in the title of a test.
+Rule 2 (requirements and tests)  src/basket/acceptance/basket.test.js: still has the test that init wrote. Write a real one from SPEC.md.
 ```
 
 Once it finds no problems, you try it: in a copy of the project, delete the code and let a fresh AI session build it again from what's left. What comes back wrong shows you what nobody had written down. **[Your first unit, step by step](START.md)** has the prompts for it.

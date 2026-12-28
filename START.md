@@ -50,7 +50,12 @@ npx @monkilabs/sengu record --model unknown --date 2025-03-01 --tests-by vendor/
 npx @monkilabs/sengu
 ```
 
-`--model` says who wrote the code: a model as `maker/model`, a person as `person/jana`, or `unknown`. `--date` is for code that is older than today. When nothing is missing any more, you see this:
+Put the real names in place of these:
+
+- `--model` is who wrote the code: a model as `maker/model`, a person as `person/jana`, or `unknown`. `--date` is for code that is older than today.
+- `--tests-by` is who wrote the tests, in the same form. If it was the session that wrote the code, write `"same session"`. The check then asks for somebody else to look at the tests, or for an exception.
+
+When nothing is missing any more, you see this:
 
 ```text
 Units: 1. Requirements: 6. Problems: 0.
@@ -105,26 +110,27 @@ git archive HEAD | tar -x -C ../rebuild
 cd ../rebuild
 git init -q
 git add -A
+npm ci
 npx @monkilabs/sengu files basket | git --literal-pathspecs rm -q -f --pathspec-from-file=-
 ```
 
-Install the project's packages there too, with `npm ci` for example. Then start a fresh session in the copy:
+Start a fresh session in the copy:
 
 > src/basket has a spec, a contract and tests, and no code. Write the code, so that all tests in src/basket/acceptance/ pass. Don't change the spec, the contract or the tests. Where they leave something open, choose the simplest thing and tell me at the end what you had to guess.
 
 ## 6. See what was missing
 
-Run the tests that you kept outside, and compare old and new with the same inputs. Every difference is one of three things:
+Copy the tests that you kept outside into `src/basket/acceptance/` of the copy, and run all of them. Then compare old and new with the same inputs. Every difference is one of three things:
 
 - **A mistake in the new code.** The spec said it.
-- **A hole in the spec.** Nobody had written it down. This is what you were looking for: add the requirement and a test.
+- **A hole in the spec.** Nobody had written it down. This is what you were looking for: add the requirement and a test, in your project.
 - **An accident in the old code** that nobody needs.
 
-Keep the new code only if it isn't worse than the old. If you keep it, go back to your project, put it in place of the old, and say who wrote it:
+Keep the new code only if it isn't worse than the old. If you keep it, go back to your project, put only the new code in place of the old, and say who wrote it:
 
 ```bash
 npx @monkilabs/sengu files basket | git --literal-pathspecs rm -q --pathspec-from-file=-
-cp -R ../rebuild/src/basket/. src/basket/
+(cd ../rebuild && npx @monkilabs/sengu files basket | tar -cf - -T -) | tar -xf -
 npx @monkilabs/sengu record --rebuilt --model vendor/model-5 --tool agent@3 basket
 ```
 

@@ -22,6 +22,8 @@ const LIST = 'docs/units.md';
 const NO_PURPOSE = 'One sentence: who needs this, and what they can do with it.';
 const SAME = 'same session';
 const NOBODY = 'none';
+/** What the test says that init writes. */
+const NOT_WRITTEN = 'Not written yet';
 const RISKS = ['critical', 'standard', 'low'];
 /** Specs that belong to no unit. Their tests can be anywhere. */
 const APP_SPECS = /^docs\/(flows\/.+|quality-targets)\.md$/;
@@ -97,7 +99,7 @@ it writes manifest.yaml too. It never changes a file that is there already.
 
 Writes down who wrote the code and the tests, in the unit.json of every unit that has changed, or of the units you name.
 
-  ${self} record --model vendor/model-5 --tool agent@3 --tests-by vendor/model-7
+  ${self} record --model <maker/model> --tool <tool> --tests-by <maker/model>
 
   --model         who wrote the code, as maker/model. A person is person/jana, and an author nobody knows is unknown.
                   Not needed when the code hasn't changed
@@ -199,7 +201,7 @@ function readArguments([first, ...more]) {
     } else if (!known[word]) options[word.slice(2)] = true;
     else {
       const value = given ?? rest.shift();
-      if (!value || value.startsWith('--')) stop(`${word} needs a value. For example: ${self} record --model vendor/model-5 --tool agent@3 --tests-by vendor/model-7`);
+      if (!value || value.startsWith('--')) stop(`${word} needs a value. See: ${self} help ${command}`);
       options[word.slice(2)] = value;
     }
   }
@@ -283,7 +285,7 @@ function purposeOf(spec) {
   const text = /^## Purpose[ \t]*\n([\s\S]*?)(?=^#|$(?![\s\S]))/m.exec(spec)?.[1].trim().split(/\n\s*\n/)[0].replace(/\s+/g, ' ') ?? '';
   const plain = text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
   // "e.g. a cart" goes on in small letters, so nothing ends there.
-  return plain === NO_PURPOSE ? '' : plain.split(/(?<=[.!?])\s+(?=[^\p{Ll}\s])/u)[0];
+  return plain === NO_PURPOSE || /^\W*(TODO|TBD|FIXME|\?\?\?|open:)/i.test(plain) ? '' : plain.split(/(?<=[.!?])\s+(?=[^\p{Ll}\s])/u)[0];
 }
 const files = (filesOfGit() ?? [...walk(root)]).filter((file) => !pathOf(file).split('/').some((name) => name.startsWith('.'))).sort(inOrder);
 const units = files
@@ -406,19 +408,25 @@ function importedPaths() {
   if (statements) return statements;
   const short = shortNames();
   statements = [];
-  const note = (file, what, from, whole) => {
+  const note = (file, text, what, from, whole) => {
     const path = pathFrom(file, from, short);
     if (!path) return;
     // "{ a, b as c }" and "{ a, b: c }" both take a and b.
     const names = (/\{([^}]*)\}/.exec(what)?.[1] ?? '').split(',').map((name) => name.trim().replace(/^type\s+/, '').split(/\s+as\s+|\s*:\s*/)[0]).filter(Boolean);
     const rest = what.replace(/\{[^}]*\}/, '').replace(/[,\s]+$/, '').trim();
-    if (rest) names.push(rest.startsWith('*') ? '*' : whole);
+    // Of a module that is taken whole, what counts is what is used of it: "p.total" after "import * as p".
+    const [, own] = /^(?:\*\s+as\s+)?([\w$]+)$/.exec(rest.split(',').at(-1).trim()) ?? [];
+    if (rest.includes('*') || (rest && whole === '*')) {
+      const used = own ? [...new Set([...text.matchAll(new RegExp(`(?<![\\w$.])${own.replaceAll('$', '\\$')}\\s*\\??\\.\\s*([A-Za-z_$][\\w$]*)`, 'g'))].map(([, name]) => name))] : [];
+      names.push(...(used.length ? used : ['*']));
+      if (rest.includes(',')) names.push('default');
+    } else if (rest) names.push(whole);
     statements.push({ file, path, names });
   };
   for (const file of files.filter(isScript)) {
     const text = withoutComments(read(file));
-    for (const [, what, , from] of text.matchAll(/\b(?:import|export)\s+(?:type\s+)?([^'"`;]*?)\s*from\s*(['"])([^'"\n]+)\2/g)) note(file, what, from, 'default');
-    for (const [, what, , from] of text.matchAll(/\b(?:const|let|var)\s+([^=;]+?)\s*=\s*(?:await\s+import|require)\s*\(\s*(['"])([^'"\n]+)\2/g)) note(file, what, from, '*');
+    for (const [, what, , from] of text.matchAll(/\b(?:import|export)\s+(?:type\s+)?([^'"`;]*?)\s*from\s*(['"])([^'"\n]+)\2/g)) note(file, text, what, from, 'default');
+    for (const [, what, , from] of text.matchAll(/\b(?:const|let|var)\s+([^=;]+?)\s*=\s*(?:await\s+import|require)\s*\(\s*(['"])([^'"\n]+)\2/g)) note(file, text, what, from, '*');
   }
   return statements;
 }
@@ -480,6 +488,8 @@ function structure() {
     const contracts = files.filter((file) => isContract(file, dir));
     const [[first, { users }]] = offered;
     if (!contracts.length) report(id, `has no contract, and ${[...users][0]} uses ${first === '*' || first === 'default' ? 'it' : first}. Write into ${folder}/contract.md what others use, and what goes in and comes out.`);
+    const bare = contracts.filter((file) => file.endsWith('.md')).flatMap((file) => read(file).match(/^- (?:`[\w$]+`|The default export|The whole module)(?: of (?:`[^`]+`(?:, )?)+)?, used in (?:`[^`]+`(?:, )?)+$/gm) ?? []);
+    if (bare.length) report(id, `doesn't say what goes in and what comes out of ${bare.map((line) => /^- (`[^`]+`|The \w+ \w+)/.exec(line)[1].replaceAll('`', '')).join(', ')}. Write it in ${folder}/contract.md.`);
     // In a typed language the contract may hold only the types, so it isn't asked for every name.
     else if (contracts.every((file) => file.endsWith('.md')))
       for (const [name, { users }] of offered) if (/\w/.test(name) && name !== 'default' && !contracts.some((file) => new RegExp(`(^|[^\\w$])${name.replaceAll('$', '\\$')}($|[^\\w$])`).test(read(file)))) report(id, `doesn't name ${name} in its contract, and ${[...users][0]} uses it.`);
@@ -631,7 +641,7 @@ function firstTest(dir, id, requirement) {
   const [typed, plain, python] = near.some(Boolean) ? near : count(files);
   if (!typed && !plain && !python) return null;
   const by = 'Written from SPEC.md, by somebody who has not seen the code.';
-  if (python > typed + plain) return [`acceptance/test_${name.replaceAll('-', '_')}.py`, `# ${by}\n\n\ndef test_first_requirement():\n    """${requirement} ..."""\n    raise AssertionError("Not written yet")\n`];
+  if (python > typed + plain) return [`acceptance/test_${name.replaceAll('-', '_')}.py`, `# ${by}\n\n\ndef test_first_requirement():\n    """${requirement} ..."""\n    raise AssertionError("${NOT_WRITTEN}")\n`];
   let config = {};
   for (let at = resolve(dir); ; at = dirname(at)) {
     if (existsSync(join(at, 'package.json'))) {
@@ -647,7 +657,7 @@ function firstTest(dir, id, requirement) {
   const runner = /\bvitest\b/.test(script) ? 'vitest' : /\bjest\b/.test(script) ? 'jest' : /--test\b/.test(script) ? 'node' : tools.vitest ? 'vitest' : tools.jest || tools['@jest/globals'] ? 'jest' : 'node';
   const ending = typed >= plain ? 'ts' : 'js';
   const first = runner === 'vitest' ? "import { test } from 'vitest';\n\n" : runner === 'jest' ? '' : ending === 'ts' || type === 'module' ? "import { test } from 'node:test';\n\n" : "const { test } = require('node:test');\n\n";
-  return [`acceptance/${name}.test.${ending}`, `// ${by}\n${first}test('${requirement} …', () => {\n  throw new Error('Not written yet');\n});\n`];
+  return [`acceptance/${name}.test.${ending}`, `// ${by}\n${first}test('${requirement} …', () => {\n  throw new Error('${NOT_WRITTEN}');\n});\n`];
 }
 
 function init() {
@@ -692,12 +702,12 @@ only this file and the contract.
 <!-- More sections, such as limits and stored data: ${HOME}/blob/main/templates/unit/SPEC.md -->
 `, 'what it must do, for you to fill in', made);
   if (offered.size && !files.some((file) => isContract(file, dir))) {
-    const quoted = (some) => [...some].map((one) => `\`${one}\``).join(', ');
+    const inCode = (some) => [...some].map((one) => `\`${one}\``).join(', ');
     start(inFolder('contract.md'), `# What others use from this unit
 
 A rebuild keeps these names. Say for each one what goes in and what comes out.
 
-${[...offered].map(([name, { from, users }]) => `- ${nameOf(name)}${from.size ? ` of ${quoted(from)}` : ''}, used in ${quoted(users)}`).join('\n')}
+${[...offered].map(([name, { from, users }]) => `- ${nameOf(name)}${from.size ? ` of ${inCode(from)}` : ''}, used in ${inCode(users)}`).join('\n')}
 `, 'what others use from it, found in the imports', made);
   }
   const test = firstTest(dir, id, first);
@@ -754,14 +764,14 @@ function record() {
   else if (written.length && !options.tool) missing.push(`with which tool the code of ${listOf(written)} was written (--tool)`);
   if (untested.length) missing.push(`who wrote the acceptance tests of ${listOf(untested)} (--tests-by)`);
   if (missing.length) {
-    const example = [...(written.length ? ['--model vendor/model-5 --tool agent@3'] : []), ...(untested.length ? ['--tests-by vendor/model-7'] : [])].join(' ');
-    stop(`Say ${missing.join(', and ')}. For example:`, `  ${self} record ${example}`, 'A person is person/jana, and an author that nobody knows is unknown.');
+    stop(`Say ${missing.join(', and ')}:`, `  ${self} record ${asked({ model: options.model, tool: options.tool, tests: options['tests-by'], code: written.length > 0, tester: untested.length > 0 })}${named.length ? ` ${named.join(' ')}` : ''}`,
+      'A model is maker/model, such as vendor/model-5. A person is person/jana, and an author that nobody knows is unknown.', ...(untested.length ? ['If the session that wrote the code wrote the tests too, say so: --tests-by "same session".'] : []));
   }
   // Without this, a wrong name would stay as the builder, and the right one would look like a later change.
   const wrong = chosen.filter((unit) => !isWritten(unit) && !options.correct && options.model && named.length && last(unit) && last(unit) !== options.model);
   if (wrong.length) stop(`The code of ${listOf(wrong)} hasn't changed since ${last(wrong[0])} was written down. If that's wrong, add --correct. If the code was written anew, add --rebuilt.`);
   if (!chosen.length) {
-    console.log(`Nothing has changed since the last record, so nothing was written.${options.model ? ` To correct one: ${self} record --correct --model ${options.model} ${units[0].id}` : options['tests-by'] ? ` To say who checked the tests of a unit, name it: ${self} record --tests-by ${options['tests-by']} ${units[0].id}` : ''}`);
+    console.log(`Nothing has changed since the last record, so nothing was written.${options.model ? ` To correct one: ${self} record --correct --model ${options.model} ${units[0].id}` : options['tests-by'] ? ` To say who checked the tests of a unit, name it: ${self} record --tests-by ${quoted(options['tests-by'])} ${units[0].id}` : ''}`);
     return;
   }
   for (const unit of chosen) {
@@ -782,11 +792,32 @@ function record() {
     const author = isNew(unit) ? `built by ${who.model}` : isWritten(unit) ? `changed by ${who.model}` : right ? `corrected, ${old.changed ? 'changed' : 'built'} by ${right.model}` : unit.coded ? 'the same code, so its authors stay' : 'no code in its folder';
     console.log(`${unit.id}: ${author}${next.acceptance_tests_by && next.acceptance_tests_by !== NOBODY ? `, tests by ${next.acceptance_tests_by}` : ''}`);
   }
+  const moved = chosen.filter((unit) => unit.record && unit.tested && unit.record.spec !== unit.hashes.spec && unit.record.tests === unit.hashes.tests);
+  for (const unit of moved) {
+    const ids = changedRequirements(unit);
+    console.log(`\n${ids.length ? `${ids.join(', ')} of ${unit.id} ${ids.length === 1 ? 'has' : 'have'}` : `The spec of ${unit.id} has`} changed, and no test has. Look at the tests: do they still expect the right thing?`);
+  }
   const alone = chosen.filter((unit) => testers(unit) === SAME && !isExcused(readManifest(), { rule: 8, where: unit.id }));
   if (alone.length) console.log(`\nThe check will stop at ${listOf(alone)}: ${sameAdvice(alone[0].id)}`);
 }
 
-const sameAdvice = (id) => `one session wrote the code and its tests. Let another one check all the tests, and run: ${self} record --tests-by vendor/model-7 ${id}. Or add an exception for rule 8 to manifest.yaml.`;
+const quoted = (value) => (/\s/.test(value) ? `"${value}"` : value);
+/** What to add to "record", with a blank wherever only a person knows the answer. A name to copy would be recorded as it stands. */
+const asked = ({ model, tool, tests, code, tester }) =>
+  [...(code ? [`--model ${quoted(model ?? '<maker/model>')}`, `--tool ${quoted(tool ?? '<tool>')}`] : []), ...(tester ? [`--tests-by ${quoted(tests ?? '<maker/model>')}`] : [])].join(' ');
+const sameAdvice = (id) => `one session wrote the code and its tests. Let another one check all the tests, and run: ${self} record --tests-by <maker/model> ${id}. Or add an exception for rule 8 to manifest.yaml.`;
+
+/** The requirements that differ from the last commit. Without Git, or when the spec is committed already, nobody can say. */
+function changedRequirements(unit) {
+  const linesOf = (text) => new Map([...text.matchAll(new RegExp(`${ID.source}.*$`, 'gm'))].map(([line, id]) => [id, line.trim()]));
+  try {
+    const path = pathOf(join(unit.dir, 'SPEC.md'));
+    const before = linesOf(execFileSync('git', ['show', `HEAD:./${path}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return [...linesOf(unit.spec)].filter(([id, line]) => before.has(id) && before.get(id) !== line).map(([id]) => id);
+  } catch {
+    return [];
+  }
+}
 
 /** Whether an exception that still runs covers a problem. None covers the exceptions themselves. */
 function isExcused(manifest, { rule, where }) {
@@ -821,6 +852,11 @@ function unreadable(spec) {
   return found;
 }
 
+/** A question written in another way than "OPEN:", in a line that is a requirement. */
+function hasGap(spec) {
+  return [...spec.matchAll(new RegExp(`${ID.source}(.*)$`, 'gm'))].some(([, , text]) => /\b(TODO|TBD|FIXME)\b|\?\?\?|^\W*open:/i.test(text));
+}
+
 function check(withRecords) {
   const problems = [];
   const report = (rule, where, text) => problems.push({ rule, where, text });
@@ -836,9 +872,11 @@ function check(withRecords) {
   for (const folder of manifest?.code ?? []) if (!existsSync(join(root, folder))) report(7, 'manifest.yaml', `names the folder ${folder} under "code", which doesn't exist.`);
   if (manifest?.rebuild && !/^(null|~)?$/.test(manifest.rebuild)) {
     if (!manifest.lastRebuild) report(7, 'manifest.yaml', 'has a last_rebuild without a day such as 2027-01-31.');
-    // A unit that has gone since was rebuilt all the same.
-    const meant = units.some((unit) => unit.id === manifest.rebuilt) ? undefined : closest(manifest.rebuilt ?? '', units.map((unit) => unit.id));
-    if (meant) report(7, 'manifest.yaml', `says that ${manifest.rebuilt} was rebuilt last, and no unit is called that. Did you mean ${meant}?`);
+    else if (manifest.lastRebuild > today) report(7, 'manifest.yaml', `says that the last rebuild was on ${manifest.lastRebuild}, which is still to come.`);
+    if (manifest.rebuilt && !units.some((unit) => unit.id === manifest.rebuilt)) {
+      const meant = closest(manifest.rebuilt, units.map((unit) => unit.id));
+      report(7, 'manifest.yaml', `says that ${manifest.rebuilt} was rebuilt last, and no unit is called that.${meant ? ` Did you mean ${meant}?` : ' If it has gone since, leave out its name.'}`);
+    }
   }
 
   for (const [index, exception] of (manifest?.exceptions ?? []).entries()) {
@@ -857,6 +895,7 @@ function check(withRecords) {
   /** IDs that stand in a test file, though only in a comment or on a skipped test. */
   const idle = new Set();
   const pattern = /\b([A-Z][A-Z0-9]*)-A?\d+\b/g;
+  for (const file of files) if (pathOf(file).split('/').includes('acceptance') && read(file).includes(NOT_WRITTEN)) report(2, pathOf(file), 'still has the test that init wrote. Write a real one from SPEC.md.');
   const prefixes = new Set([...units, ...appSpecs].flatMap(({ ids }) => ids.map((id) => id.split('-')[0])));
   for (const file of files) {
     if (!pathOf(file).split('/').includes('acceptance') && !/[._](test|spec)\.\w+$|^test_/.test(basename(file))) continue;
@@ -877,13 +916,13 @@ function check(withRecords) {
   }
   const known = new Map();
   const hint = (id) => (idle.has(id) && !cited.has(id) ? " A comment or a skipped test doesn't count." : '');
-  const asks = (where, text, file = where) => isOpen(text) && report(1, where, `has an open question. Ask a person, and write the answer over "OPEN:" in ${file}.`);
+  const asks = (where, text, file = where) => (isOpen(text) || hasGap(text)) && report(1, where, `has an open question. Ask a person, and write the answer over "OPEN:" in ${file}.`);
   for (const { id: spec, spec: text, ids } of appSpecs) {
     asks(spec, text);
     for (const id of ids) {
       if (known.has(id)) report(2, spec, `uses ${id}, which ${known.get(id)} has already.`);
       known.set(id, spec);
-      if (!cited.has(id)) report(2, spec, `${id} has no test. Name it in the title of one.${hint(id)}`);
+      if (!cited.has(id)) report(2, spec, `${id} has no test. Name it in the title of a test.${hint(id)}`);
     }
   }
   for (const unit of units) {
@@ -891,7 +930,7 @@ function check(withRecords) {
       if (known.has(id)) report(2, unit.id, `uses ${id}, which ${known.get(id)} has already.`);
       known.set(id, unit.id);
       // A rebuild deletes the tests beside the code, so they don't count.
-      if (!cited.get(id)?.some((file) => file.startsWith(join(unit.dir, 'acceptance') + sep))) report(2, unit.id, `${id} has no test in acceptance/. Name it in the title of one.${hint(id)}`);
+      if (!cited.get(id)?.some((file) => file.startsWith(join(unit.dir, 'acceptance') + sep))) report(2, unit.id, `${id} has no test in acceptance/. Name it in the title of a test.${hint(id)}`);
     }
     for (const text of unreadable(unit.spec)) report(2, unit.id, text);
     if (!unit.ids.length && !unit.shared && unit.risk !== 'low') report(2, unit.id, 'has no requirement with an ID. Only a low-risk unit can do without.');
@@ -903,12 +942,16 @@ function check(withRecords) {
     const blank = ['spec', 'code', 'acceptance_tests_by'].filter((name) => !record?.[name]);
     for (const name of unit.coded ? ['model', 'tool', 'date'] : []) if (!record?.built?.[name]) blank.push(`built.${name}`);
     const changed = changesOf(unit).map((part) => ({ tests: 'acceptance tests', rest: 'contract, content or migrations' })[part] ?? part);
-    if (!record) report(9, unit.id, `has no unit.json. Run: ${self} record`);
-    else if (blank.length) report(9, unit.id, `has a blank record: ${blank.join(', ')}. Run: ${self} record`);
-    else if (changed.length) report(9, unit.id, `has changed since its record was written (${changed.join(', ')}). Run: ${self} record`);
+    const codeToo = unit.coded && (!record?.built?.model || record.code !== unit.hashes.code);
+    const testsToo = !(unit.risk === 'low' && !unit.tested) && (!record?.acceptance_tests_by || (record.tests !== undefined && record.tests !== unit.hashes.tests));
+    const run = [self, 'record', asked({ code: codeToo, tester: testsToo }), unit.id].filter(Boolean).join(' ');
+    if (!record) report(9, unit.id, `has no unit.json. Say who wrote it: ${run}`);
+    else if (blank.length) report(9, unit.id, `has a blank record: ${blank.join(', ')}. Run: ${run}`);
+    else if (changed.length) report(9, unit.id, `has changed since its record was written (${changed.join(', ')}). Run: ${run}`);
 
     const tester = record?.acceptance_tests_by;
     if (tester === SAME) report(8, unit.id, sameAdvice(unit.id));
+    else if (tester === 'unknown') report(8, unit.id, `has tests by nobody knows whom. Let somebody check all of them, and run: ${self} record --tests-by <maker/model> ${unit.id}`);
     // Whoever built it and whoever changed it last both wrote its code.
     const writers = [record?.built?.model, record?.changed?.model].filter(Boolean);
     if (unit.risk === 'critical' && writers.length) {

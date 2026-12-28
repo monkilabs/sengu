@@ -72,7 +72,7 @@ test('the start in the README works as it is written', () => {
   put('src/basket/SPEC.md', example('---'));
   put('src/basket/acceptance/basket.test.js', example("test('BSK-1"));
   put('src/basket/src/basket.js', 'export const basket = [];\n');
-  assert.match(sengu().text, /shop\.basket: has no unit\.json\. Run: npx sengu record/);
+  assert.match(sengu().text, /shop\.basket: has no unit\.json\. Say who wrote it: npx sengu record --model <maker\/model>/);
   const [record] = example('npx @monkilabs/sengu record').split('\n');
   const made = sengu(...record.split(' ').slice(2));
   assert.equal(made.status, 0, made.text);
