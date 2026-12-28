@@ -11,7 +11,7 @@ npx @monkilabs/sengu init src/basket
 npx @monkilabs/sengu
 ```
 
-The first command writes a short spec for you to fill in, one test that fails until you write it, and a list of what the rest of your code uses from that folder. It changes none of your files. The second one says what is still missing, line by line. [Your first unit, step by step](https://github.com/monkilabs/sengu/blob/main/START.md) goes on from there, up to the first rebuild.
+The first command writes a short spec for you to fill in, one test that fails until you write it, a list of what the rest of your code uses from that folder, and `manifest.yaml` with your project's settings. It changes none of your files. The second one says what is still missing, line by line. [Your first unit, step by step](https://github.com/monkilabs/sengu/blob/main/START.md) goes on from there, up to the first rebuild.
 
 A spec can be as short as this:
 
@@ -75,7 +75,7 @@ npm install --save-dev --save-exact @monkilabs/sengu
 - Exceptions without an owner, a reason or an end date, and typing errors in `manifest.yaml`
 - No rebuild in the last month, once there are more than five units
 
-It reads your files and runs none of them. A requirement counts as tested when the title of a test names it. A comment doesn't count, and neither does a skipped test. Whether the test is any good, your test runner and a person have to say.
+It reads your files and runs none of them. A requirement counts as tested when the title of a test names it. A comment doesn't count, and neither does any other text or a skipped test. Whether the test is any good, your test runner and a person have to say.
 
 ## The settings
 

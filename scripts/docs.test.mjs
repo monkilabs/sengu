@@ -55,12 +55,12 @@ test('the README shows what the command really says', () => {
   try {
     const [first, second, shown] = blocks('README.md').map(({ text }) => text.trim());
     assert.equal(sh(first).status, 0);
-    const spec = join(dir, 'src/basket/SPEC.md');
-    writeFileSync(spec, readFileSync(spec, 'utf8').replace('One sentence: who needs this, and what they can do with it.', 'A buyer collects things.').replace(/^(- BAS-1.*)$/m, '$1\n- BAS-2  When it is empty, it says so.'));
     const { status, text } = sh(second);
     assert.equal(status, 1);
     const own = (some) => some.replaceAll('npx sengu', 'npx @monkilabs/sengu');
     for (const line of shown.split('\n')) assert.ok(own(text).includes(line), `${line}\nis not in\n${own(text)}`);
+    assert.match(read('README.md'), /It finds five things/);
+    assert.match(text, /Problems: 5\./);
   } finally {
     clean();
   }
@@ -85,6 +85,9 @@ test('the first unit goes step by step as START.md says, up to the copy without 
     const made = sh(command('mkdir ../rebuild'));
     assert.equal(made.status, 0, made.text);
     assert.equal(existsSync(join(copy, 'src/basket/basket.js')), false);
+    // Not in Git's store either, where a curious session would find it.
+    assert.equal(sh('git add -A && git grep -c addItem $(git write-tree) -- src/basket', copy).text.includes('basket.js'), false);
+    assert.equal(sh('git cat-file --batch-all-objects --batch | grep -c "\\[...basket, item\\]" || true', copy).text.trim(), '0');
     for (const kept of ['SPEC.md', 'contract.md', 'unit.json', 'acceptance/basket.test.js']) assert.equal(existsSync(join(copy, 'src/basket', kept)), true, kept);
     assert.equal(existsSync(join(copy, 'src/shop.js')), true);
     writeFileSync(join(copy, 'src/basket/basket.js'), 'export const addItem = (basket, item) => basket.concat(item);\n');

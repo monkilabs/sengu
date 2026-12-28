@@ -746,15 +746,41 @@ test('rule 2: a comment and a skipped test are no test', () => {
     "xit('CART-1 answers', () => {});\n",
     "test('CART-1 answers', { skip: true }, () => {});\n",
     "test('CART-1 answers', { todo: 'later' }, () => {});\n",
+    "test('another one', () => {}); // CART-1 comes later\n",
+    "/*\nCART-1 to do\n*/\ntest('another one', () => {});\n",
+    "describe.skip('money', () => {\n  test('CART-1 answers', () => {});\n});\n",
+    "describe('money', { skip: true }, () => {\n  test('CART-1 answers', () => {});\n});\n",
+    "test.skip.each([[1, ')']])('CART-1 answers', () => {});\n",
+    "const note = 'see CART-1';\n",
+    "console.log('CART-1');\n",
+    "test('CART-1 answers');\n",
   ])
-    assert.match(says(text), /CART-1 has no test in acceptance/, text);
+    assert.match(says(text), /CART-1 has no test in acceptance.*only the title of a test counts/, text);
   for (const text of [
     "test('CART-1 answers', () => {});\n",
     "test.skip('another one', () => {});\ntest('CART-1 answers', () => {});\n",
     "test('CART-1 answers', { timeout: 100 }, () => {});\n",
-    'def test_it():\n    """CART-1 answers"""\n',
+    "describe.skip('money', () => { test('x', () => {}); });\nit(\n  `CART-1 answers // \\` now`,\n  () => {},\n);\n",
+    "test('it\\'s // no comment', () => {}); test(\"CART-1 answers\", () => {});\n",
+    "test.each([[1], [2]])('CART-1 answers %i', () => {});\n",
+    "for (const [id, text] of [['CART-1', 'answers']]) test(`${id} ${text}`, () => {});\n",
+    "Deno.test({ name: 'CART-1 answers', fn() {} });\n",
+    "test.skipIf(false)('CART-1 answers', () => {});\n",
   ])
     assert.match(says(text), /Problems: 0/, text);
+  rmSync(join(root, 'src/cart/acceptance/cart.test.ts'));
+  const inPython = (text) => {
+    put('src/cart/acceptance/test_cart.py', text);
+    run('record', '--tests-by', 'vendor/model-7');
+    return run().text;
+  };
+  assert.match(inPython('def test_it():\n    """CART-1 answers"""\n    assert True\n'), /Problems: 0/);
+  assert.match(inPython('def test_it():\n    assert True  # CART-1 comes later\n'), /CART-1 has no test/);
+  assert.match(inPython('@pytest.mark.skip(reason="later")\ndef test_it():\n    """CART-1 answers"""\n    assert True\n\n\ndef test_two():\n    assert True\n'), /CART-1 has no test/);
+  rmSync(join(root, 'src/cart/acceptance/test_cart.py'));
+  put('src/cart/acceptance/notes.md', 'CART-1 is hard to test.\n');
+  run('record', '--tests-by', 'vendor/model-7');
+  assert.match(run().text, /CART-1 has no test/);
 });
 
 test('what it does not know, it says, with what was probably meant', () => {
@@ -988,6 +1014,14 @@ test('rule 7: what is mistyped in manifest.yaml is named', () => {
   says('last_rebuild: { unit: shop.crat, date: 2026-12-28 }\n', /Rule 7 .*Did you mean shop\.cart\?/);
   says('last_rebuild: { unit: shop.gone, date: 2026-12-28 }\n', /Rule 7 .*no unit is called that\. If it has gone since, leave out its name/);
   says(`last_rebuild: { unit: shop.cart, date: ${day(40)} }\n`, /Rule 7 .*which is still to come/);
+  // A mistyped name in an exception must not make it one for the whole project.
+  const mistyped = (lines) => `exceptions:\n  - rule: 9\n    owner: jana\n${lines}`;
+  says(mistyped('    reason: Later.\n    unit: [shop.other]\n    until: 2099-01-01\n'), /exception 1: has "unit", which is nothing that an exception can say\. Did you mean "units"\? Until that is right, it excuses nothing/);
+  says(mistyped('    reason: Later.\n    until: 2099-01-01\n    unit: [shop.other]\n'), /Did you mean "units"\?/);
+  says('exceptions: [{ rule: 9, owner: jana, reason: Later, until: 2099-01-01 }]\n', /has its exceptions on one line/);
+  says('apiVersion: v1\nkind: Pod\n', /has none of Sengu's settings, only apiVersion, kind/);
+  put('manifest.yaml', mistyped('    reason: >\n      Later, because\n      unit: this is text\n    until: 2099-01-01\n'));
+  passes();
   put('manifest.yaml', 'last_rebuild: { date: 2026-12-28 }\nour_own_gate: 3\nexceptions:\n- rule: 9\n  owner: jana\n  reason: Later.\n  until: 2099-01-01\n');
   passes();
 });
@@ -1036,6 +1070,16 @@ test('rule 4: of a module that is taken whole, the contract names what is used o
   rejects(/Rule 4 .*doesn't name empty in its contract/);
   put('src/shop.js', "const cart = await import('./cart/src/cart');\ncart?.empty();\nnew Other().cart.total();\n");
   rejects(/Rule 4 .*doesn't name empty in its contract/);
+  // The name of the file in the path is no use of the variable that is called like it.
+  for (const line of ["import * as cart from './cart/src/cart.js';", "const cart = require('./cart/src/cart.js');"]) {
+    put('src/shop.js', `${line}\ncart.total([]);\n`);
+    passes();
+  }
+  put('src/cart/contract.md', '\n');
+  rejects(/Rule 4 .*shop\.cart: has an empty contract, and src\/shop\.js uses total/);
+  rmSync(join(root, 'src/cart/contract.md'));
+  put('src/cart/contract.ts', '// Later.\n');
+  rejects(/Rule 4 .*shop\.cart: has an empty contract/);
 });
 
 test('rule 8: tests by nobody knows whom prove nothing', () => {
@@ -1060,4 +1104,10 @@ test('the record points at the tests when a requirement has changed and they hav
 
 test('a command that it prints can be copied', () => {
   assert.match(run('record', '--tests-by', 'same session').text, /record --tests-by "same session" shop\.cart/);
+  // It keeps what was typed already: without --rebuilt, the new code would go down as a change of the old.
+  put('src/cart/acceptance/more.test.ts', "test('CART-1 answers twice', () => {});\n");
+  assert.match(run('record', '--rebuilt', '--model', 'vendor/model-8', '--tool', 'agent@4', 'shop.cart').text, /record --rebuilt --model vendor\/model-8 --tool agent@4 --tests-by <maker\/model> shop\.cart\n/);
+  put('src/pay/SPEC.md', spec('shop.pay', 'PAY'));
+  put('src/pay/src/pay.ts', 'export const pay = 1;\n');
+  assert.match(run('record', '--date', '2025-03-01', '--model', 'unknown', 'shop.pay').text, /record --date 2025-03-01 --model unknown --tool unknown --tests-by <maker\/model> shop\.pay\n/);
 });

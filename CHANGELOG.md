@@ -11,12 +11,12 @@ Easier to start with. A reader who had never seen Sengu tried it on a small proj
 | `sengu init <folder>` writes a spec, a failing test, the settings, and what others use from the folder | The start took three files by hand, and two of them had to be fetched from GitHub |
 | [Your first unit, step by step](START.md), with prompts | The README had six dense steps and no command for any of them |
 | The README is half as long, and starts with the command. The background is in [Why Sengu](WHY.md) | The first screen was about a shrine, and nothing on it said that there is something to try |
-| A comment or a skipped test no longer counts as a test | One line with three IDs in a comment made three requirements look tested |
+| Only the title of a test counts: no comment, no other text, no notes in a `.md` file, and nothing in a skipped test or a skipped group | One line with three IDs in a comment made three requirements look tested |
 | A requirement counts also in bold, with `*`, with a number or in a table, and the check names one without an ID or without a text | `- **BAS-1** …` was no requirement at all, and nothing said so |
 | A unit that others import from needs a contract, unless its risk is low. A `contract.md` names what they use | The contract could be deleted, and the check still found 0 problems |
 | The test and the contract that `init` writes count only once somebody has filled them in | They made an empty unit look finished |
-| `record` points at the tests when a requirement has changed and they haven't. What it prints to copy has blanks in place of names | A changed number went green without a look, and an example's name was recorded as the author |
-| Typing errors in `manifest.yaml` are found: a folder that doesn't exist, an unknown rule, a missing colon | The setting was ignored, without a word |
+| `record` points at the tests when a requirement has changed and they haven't. What it prints to copy has blanks in place of names, and keeps what you have typed | A changed number went green without a look, and an example's name was recorded as the author |
+| Typing errors in `manifest.yaml` are found: a folder that doesn't exist, an unknown rule, a missing colon, `unit:` for `units:` | The setting was ignored, without a word, and an exception for one unit became one for the whole project |
 | `sengu record --correct` repairs a wrong author, and a run that changes nothing says so | A second try with the right name did nothing, without a word |
 | `sengu record` asks for everything it needs at once, with an example. A person and an unknown author need no `--tool` | It took one failed run for each missing answer |
 | `sengu list` shows the units, and writes `docs/units.md` only with `--write` | Somebody who only wanted to look had a new file to keep up to date |

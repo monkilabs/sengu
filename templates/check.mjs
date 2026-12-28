@@ -31,6 +31,7 @@ const APP_SPECS = /^docs\/(flows\/.+|quality-targets)\.md$/;
 const ID = /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+|\|[ \t]*)[*_`]*([A-Z][A-Z0-9]*-A?\d+)\b/gm;
 /** Settings that manifest.yaml can have. A project may add others. */
 const SETTINGS = ['manifesto', 'code', 'last_rebuild', 'exceptions', 'language', 'mutation_floor', 'models', 'gates'];
+const IN_EXCEPTIONS = ['rule', 'gate', 'owner', 'reason', 'until', 'units'];
 /** What a rule is about, for somebody who hasn't read the manifesto. */
 const RULES = { 1: 'the spec', 2: 'requirements and tests', 4: 'units', 6: 'the list of units', 7: 'exceptions', 8: 'who tests', 9: 'who wrote it' };
 /** Anywhere but in the template's own sentence about it. */
@@ -253,19 +254,24 @@ function readManifest() {
   }
   const exceptions = [];
   let field = null;
+  let edge = Infinity;
   for (const line of (blocks.exceptions ?? []).slice(1)) {
-    const entry = /^\s*(-\s+)?(rule|gate|owner|reason|until|units):\s*(.*)$/.exec(line);
-    if (entry) {
-      if (entry[1]) exceptions.push({});
+    const entry = /^(\s*(?:-\s+)?)([\w-]+):(?:\s+(.*))?$/.exec(line);
+    // Further in than a text that began with ">" or "|", a line is a part of that text, whatever it looks like.
+    if (entry && line.search(/\S/) <= edge) {
+      if (entry[1].includes('-')) exceptions.push({});
       if (!exceptions.length) continue;
-      field = entry[2];
-      exceptions.at(-1)[field] = entry[3].replace(/^[>|]-?$/, '').replace(/\s+#.*$/, '').replace(/^(["'])(.*)\1$/, '$2');
+      field = IN_EXCEPTIONS.includes(entry[2]) ? entry[2] : null;
+      edge = /^[>|]/.test(entry[3] ?? '') ? entry[1].length : Infinity;
+      if (field) exceptions.at(-1)[field] = (entry[3] ?? '').replace(/^[>|][+-]?$/, '').replace(/\s+#.*$/, '').replace(/^(["'])(.*)\1$/, '$2');
+      else exceptions.at(-1).unread = [...(exceptions.at(-1).unread ?? []), entry[2]];
     } else if (field) exceptions.at(-1)[field] = `${exceptions.at(-1)[field]} ${line.trim()}`.trim();
   }
+  const inOneLine = /^\s*\[\s*[^\]\s]/.test(blocks.exceptions?.[0] ?? '');
   for (const exception of exceptions) exception.units = exception.units?.match(/[\w./-]+/g);
   const code = (blocks.code ?? []).join(' ').replace(/#.*/, '').match(/[\w./@-]+/g) ?? [];
   const rebuild = (blocks.last_rebuild ?? []).join(' ').replace(/#.*/, '').trim();
-  return { exceptions, code, unread, settings: Object.keys(blocks), rebuild, rebuilt: /\bunit:\s*["']?([\w@.-]+)/.exec(rebuild)?.[1], lastRebuild: /\d{4}-\d{2}-\d{2}/.exec(rebuild)?.[0] };
+  return { exceptions, inOneLine, code, unread, settings: Object.keys(blocks), rebuild, rebuilt: /\bunit:\s*["']?([\w@.-]+)/.exec(rebuild)?.[1], lastRebuild: /\d{4}-\d{2}-\d{2}/.exec(rebuild)?.[0] };
 }
 
 const pathOf = (file) => relative(root, file).split(sep).join('/');
@@ -417,7 +423,8 @@ function importedPaths() {
     // Of a module that is taken whole, what counts is what is used of it: "p.total" after "import * as p".
     const [, own] = /^(?:\*\s+as\s+)?([\w$]+)$/.exec(rest.split(',').at(-1).trim()) ?? [];
     if (rest.includes('*') || (rest && whole === '*')) {
-      const used = own ? [...new Set([...text.matchAll(new RegExp(`(?<![\\w$.])${own.replaceAll('$', '\\$')}\\s*\\??\\.\\s*([A-Za-z_$][\\w$]*)`, 'g'))].map(([, name]) => name))] : [];
+      // Not in a string: '../price/price.js' uses no "js" of price.
+      const used = own ? [...new Set([...text.replace(/(['"])(?:\\.|(?!\1)[^\\\n])*\1/g, "''").matchAll(new RegExp(`(?<![\\w$.])${own.replaceAll('$', '\\$')}\\s*\\??\\.\\s*([A-Za-z_$][\\w$]*)`, 'g'))].map(([, name]) => name))] : [];
       names.push(...(used.length ? used : ['*']));
       if (rest.includes(',')) names.push('default');
     } else if (rest) names.push(whole);
@@ -487,9 +494,10 @@ function structure() {
     if (!offered.size) continue;
     const contracts = files.filter((file) => isContract(file, dir));
     const [[first, { users }]] = offered;
-    if (!contracts.length) report(id, `has no contract, and ${[...users][0]} uses ${first === '*' || first === 'default' ? 'it' : first}. Write into ${folder}/contract.md what others use, and what goes in and comes out.`);
+    const isEmpty = contracts.length && contracts.every((file) => !read(file).replace(WORDS, (word) => (/^\/[/*]/.test(word) ? '' : word)).trim());
+    if (!contracts.length || isEmpty) report(id, `has ${isEmpty ? 'an empty' : 'no'} contract, and ${[...users][0]} uses ${first === '*' || first === 'default' ? 'it' : first}. Write into ${folder}/contract.md what others use, and what goes in and comes out.`);
     const bare = contracts.filter((file) => file.endsWith('.md')).flatMap((file) => read(file).match(/^- (?:`[\w$]+`|The default export|The whole module)(?: of (?:`[^`]+`(?:, )?)+)?, used in (?:`[^`]+`(?:, )?)+$/gm) ?? []);
-    if (bare.length) report(id, `doesn't say what goes in and what comes out of ${bare.map((line) => /^- (`[^`]+`|The \w+ \w+)/.exec(line)[1].replaceAll('`', '')).join(', ')}. Write it in ${folder}/contract.md.`);
+    if (bare.length) report(id, `doesn't say what goes in and what comes out of ${bare.map((line) => /^- (`[^`]+`|The \w+ \w+)/.exec(line)[1].replaceAll('`', '')).join(', ')}. Write it in ${folder}/contract.md${contracts.some((file) => !file.endsWith('.md')) ? ', or delete that file if the types say it all' : ''}.`);
     // In a typed language the contract may hold only the types, so it isn't asked for every name.
     else if (contracts.every((file) => file.endsWith('.md')))
       for (const [name, { users }] of offered) if (/\w/.test(name) && name !== 'default' && !contracts.some((file) => new RegExp(`(^|[^\\w$])${name.replaceAll('$', '\\$')}($|[^\\w$])`).test(read(file)))) report(id, `doesn't name ${name} in its contract, and ${[...users][0]} uses it.`);
@@ -764,7 +772,9 @@ function record() {
   else if (written.length && !options.tool) missing.push(`with which tool the code of ${listOf(written)} was written (--tool)`);
   if (untested.length) missing.push(`who wrote the acceptance tests of ${listOf(untested)} (--tests-by)`);
   if (missing.length) {
-    stop(`Say ${missing.join(', and ')}:`, `  ${self} record ${asked({ model: options.model, tool: options.tool, tests: options['tests-by'], code: written.length > 0, tester: untested.length > 0 })}${named.length ? ` ${named.join(' ')}` : ''}`,
+    // Whoever copies the command below gets what they have typed already, too.
+    const typed = [options.rebuilt && '--rebuilt', options.correct && '--correct', options.date && `--date ${options.date}`, options['reviewed-by'] && `--reviewed-by ${quoted(options['reviewed-by'])}`].filter(Boolean).join(' ');
+    stop(`Say ${missing.join(', and ')}:`, `  ${[self, 'record', typed, asked({ model: options.model, tool: options.tool, tests: options['tests-by'], code: written.length > 0 || Boolean(options.model), tester: untested.length > 0 || Boolean(options['tests-by']) }), ...named].filter(Boolean).join(' ')}`,
       'A model is maker/model, such as vendor/model-5. A person is person/jana, and an author that nobody knows is unknown.', ...(untested.length ? ['If the session that wrote the code wrote the tests too, say so: --tests-by "same session".'] : []));
   }
   // Without this, a wrong name would stay as the builder, and the right one would look like a later change.
@@ -821,7 +831,7 @@ function changedRequirements(unit) {
 
 /** Whether an exception that still runs covers a problem. None covers the exceptions themselves. */
 function isExcused(manifest, { rule, where }) {
-  return (manifest?.exceptions ?? []).some((entry) => entry.until >= today && String(entry.rule) !== '7' && String(entry.rule) === String(rule) && (!entry.units || entry.units.includes(where)));
+  return (manifest?.exceptions ?? []).some((entry) => !entry.unread && entry.until >= today && String(entry.rule) !== '7' && String(entry.rule) === String(rule) && (!entry.units || entry.units.includes(where)));
 }
 
 /** One problem as one line: the rule, the place and what to do. */
@@ -829,12 +839,57 @@ function lineOf({ rule, where, text }) {
   return `Rule ${rule} (${RULES[rule]})  ${where}: ${text}`;
 }
 
-/** The text of a test file that says what is tested: no comments, and no titles of tests that are skipped. */
+/** Comments and strings of JavaScript. What stands in a regular expression can look like one, for the rest of its line at most. */
+const WORDS = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|(['"])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\[\s\S]|[^\\`])*`/g;
+const SKIPPED = /\b(?:(?:test|it|describe|suite|context)\b[\w$.]*\.(?:skip|todo|fixme)\b[\w$.]*(?:\s*`[^`]*`)?|x(?:it|test|describe|context))\s*\(/g;
+const SKIPPED_BY_OPTION = /\b(?:test|it|describe|suite|context)\b[\w$.]*\s*\(\s*(['"`])[^'"`]*\1\s*,\s*\{[^{}]*\b(?:skip|todo)\s*:\s*(?:true\b|['"`])/g;
+
+/** The titles in a JavaScript or TypeScript test, without those of skipped tests, one on each line. */
+function titlesIn(text) {
+  const strings = [];
+  // The same text and length, with nothing in its strings and no comments, so that every bracket is a real one.
+  const mask = text.replace(WORDS, (word, _, at) => {
+    const blank = word.replace(/[^\n]/g, ' ');
+    if (/^\/[/*]/.test(word)) return blank;
+    strings.push({ at, end: at + word.length, word });
+    return word[0] + blank.slice(1, -1) + word[0];
+  });
+  /** Where a call ends that opens its bracket here, and what is called on its result: test.skip.each([…])('…', …). */
+  const endOf = (open) => {
+    for (let at = open, depth = 0; at < mask.length; at++) {
+      if ('([{'.includes(mask[at])) depth++;
+      else if (')]}'.includes(mask[at]) && --depth === 0) {
+        const next = /\s*\(/y;
+        next.lastIndex = at + 1;
+        if (!next.test(mask)) return at;
+        at = next.lastIndex - 2;
+      }
+    }
+    return mask.length;
+  };
+  const skipped = [
+    ...[...mask.matchAll(SKIPPED)].map((call) => [call.index, endOf(call.index + call[0].length - 1)]),
+    ...[...mask.matchAll(SKIPPED_BY_OPTION)].map((call) => [call.index, endOf(call.index + call[0].indexOf('('))]),
+  ];
+  // A title comes first in a call that takes more, in a row of a table of cases, or after "name:".
+  const isTitle = ({ at, end }) => {
+    const before = mask.slice(Math.max(0, at - 200), at).trimEnd();
+    const after = mask.slice(end, end + 200).trimStart()[0];
+    return (/[([]$/.test(before) && (after === ',' || after === '+')) || /\b(?:name|title|id)\s*:$/.test(before);
+  };
+  return strings.filter((one) => !skipped.some(([from, to]) => one.at > from && one.at < to) && isTitle(one)).map(({ word }) => word).join('\n');
+}
+
+/** What a test file says is tested: titles, no comments, and nothing of a test that is skipped. */
 function testedIn(file) {
-  return read(file)
-    .replace(/^\s*(\/\/|\/?\*|#).*$/gm, '')
-    .replace(/\b(?:(?:test|it|describe|suite)\s*\.\s*(?:skip|todo|fixme)|x(?:it|test|describe))\s*\(\s*(['"`])(?:\\.|(?!\1)[\s\S])*\1/g, '')
-    .replace(/(['"`])(?:\\.|(?!\1).)*\1(\s*,\s*\{[^{}]*\b(?:skip|todo)\s*:\s*(?:true|['"`]))/g, '$2');
+  if (/\.(mdx?|txt|rst|adoc|snap|log)$/i.test(file)) return '';
+  const text = read(file);
+  if (/\.([cm]?[jt]sx?|vue|svelte|astro)$/.test(file)) return titlesIn(text);
+  if (/\.(py|rb|exs?|feature|sh|bats)$/.test(file))
+    return text
+      .replace(/("""|''')[\s\S]*?\1|(['"])(?:\\.|(?!\2)[^\\\n])*\2|#[^\n]*/g, (word) => (word[0] === '#' ? '' : word))
+      .replace(/^([ \t]*)@(?:pytest\.mark|unittest)\.skip\b.*\n(?:\1@.*\n)*\1(?:async +)?(?:def|class) .*\n(?:(?:\1[ \t]+.*|[ \t]*)(?:\n|$))*/gm, '');
+  return text.replace(WORDS, (word) => (/^\/[/*]/.test(word) ? '' : word)).replace(/^\s*[#*].*$/gm, '');
 }
 
 /** Lines of a spec that somebody took for a requirement, and nobody could test. */
@@ -869,6 +924,8 @@ function check(withRecords) {
     const meant = SETTINGS.includes(setting) ? undefined : closest(setting, SETTINGS);
     if (meant) report(7, 'manifest.yaml', `has a setting "${setting}". Did you mean "${meant}"?`);
   }
+  if (manifest?.settings.length && !manifest.settings.some((setting) => SETTINGS.includes(setting))) report(7, 'manifest.yaml', `has none of Sengu's settings, only ${manifest.settings.slice(0, 3).join(', ')}. Does another tool use this file? Then add Sengu's own lines to it, such as "exceptions: []".`);
+  if (manifest?.inOneLine) report(7, 'manifest.yaml', `has its exceptions on one line, which isn't read. Write each one as in ${HOME}/blob/main/templates/manifest.yaml`);
   for (const folder of manifest?.code ?? []) if (!existsSync(join(root, folder))) report(7, 'manifest.yaml', `names the folder ${folder} under "code", which doesn't exist.`);
   if (manifest?.rebuild && !/^(null|~)?$/.test(manifest.rebuild)) {
     if (!manifest.lastRebuild) report(7, 'manifest.yaml', 'has a last_rebuild without a day such as 2027-01-31.');
@@ -883,6 +940,10 @@ function check(withRecords) {
     const missing = ['owner', 'reason', 'until'].filter((name) => !exception[name]);
     if (!exception.rule && !exception.gate) missing.unshift('rule or gate');
     const where = `manifest.yaml, exception ${index + 1}`;
+    for (const name of exception.unread ?? []) {
+      const meant = closest(name, IN_EXCEPTIONS);
+      report(7, where, `has "${name}", which is nothing that an exception can say.${meant ? ` Did you mean "${meant}"?` : ''} Until that is right, it excuses nothing.`);
+    }
     if (missing.length) report(7, where, `has no ${missing.join(', ')}.`);
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(exception.until)) report(7, where, 'needs an end date such as 2027-03-31.');
     else if (exception.rule && !(Number(exception.rule) >= 1 && Number(exception.rule) <= 14)) report(7, where, `is for rule ${exception.rule}, and there are 14.`);
@@ -892,7 +953,7 @@ function check(withRecords) {
   }
 
   const cited = new Map();
-  /** IDs that stand in a test file, though only in a comment or on a skipped test. */
+  /** IDs that stand in a test file, though perhaps only in a comment or on a skipped test. */
   const idle = new Set();
   const pattern = /\b([A-Z][A-Z0-9]*)-A?\d+\b/g;
   for (const file of files) if (pathOf(file).split('/').includes('acceptance') && read(file).includes(NOT_WRITTEN)) report(2, pathOf(file), 'still has the test that init wrote. Write a real one from SPEC.md.');
@@ -915,7 +976,7 @@ function check(withRecords) {
     if (old !== loosely(listText())) report(6, LIST, `${old === null ? 'is missing' : 'is out of date'}. Run: ${self} list --write`);
   }
   const known = new Map();
-  const hint = (id) => (idle.has(id) && !cited.has(id) ? " A comment or a skipped test doesn't count." : '');
+  const hint = (id) => (idle.has(id) && !cited.has(id) ? " It stands there, but only the title of a test counts: no comment, no other text, and no skipped test." : '');
   const asks = (where, text, file = where) => (isOpen(text) || hasGap(text)) && report(1, where, `has an open question. Ask a person, and write the answer over "OPEN:" in ${file}.`);
   for (const { id: spec, spec: text, ids } of appSpecs) {
     asks(spec, text);

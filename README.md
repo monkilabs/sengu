@@ -11,7 +11,7 @@
 
 AI writes more and more of our code, and better models keep coming. Sengu is for teams that want to delete a part of their app and have it built again, better, without losing what it does.
 
-That works only if everything the part must do is written down outside the code. Sengu is a [manifesto](MANIFESTO.md) of 14 rules for doing that, and a small command that checks the seven a script can check. It's free, has no dependencies, and sends nothing anywhere.
+That works only if everything the part must do is written down outside the code. Sengu is a [manifesto](MANIFESTO.md) of 14 rules for doing that, and a small command that checks the seven that a script can check. It's free, has no dependencies, and sends nothing anywhere.
 
 ## Try it on one folder
 
@@ -21,19 +21,21 @@ You need Node 22 or newer. Pick a small folder of your project:
 npx @monkilabs/sengu init src/basket
 ```
 
-This writes an empty spec for you to fill in, one test that fails until you write it, and a list of what the rest of your code uses from that folder. It changes none of your files. Then ask what is missing:
+This writes an empty spec for you to fill in, one test that fails until you write it, a list of what the rest of your code uses from that folder, and `manifest.yaml` with your project's settings. It changes none of your files. Then ask what is missing:
 
 ```bash
 npx @monkilabs/sengu
 ```
 
+It finds five things. These are three of them:
+
 ```text
-Rule 1 (the spec)  basket: has an open question. Ask a person, and write the answer over "OPEN:" in src/basket/SPEC.md.
-Rule 2 (requirements and tests)  basket: BAS-2 has no test in acceptance/. Name it in the title of a test.
 Rule 2 (requirements and tests)  src/basket/acceptance/basket.test.js: still has the test that init wrote. Write a real one from SPEC.md.
+Rule 4 (units)  basket: doesn't say what goes in and what comes out of addItem. Write it in src/basket/contract.md.
+Rule 1 (the spec)  basket: has an open question. Ask a person, and write the answer over "OPEN:" in src/basket/SPEC.md.
 ```
 
-Once it finds no problems, you try it: in a copy of the project, delete the code and let a fresh AI session build it again from what's left. What comes back wrong shows you what nobody had written down. **[Your first unit, step by step](START.md)** has the prompts for it.
+Once it finds nothing any more, you try it: in a copy of the project, delete the code and let a fresh AI session build it again from what's left. What comes back wrong shows you what nobody had written down. **[Your first unit, step by step](START.md)** has the prompts for it.
 
 ## What it looks like
 

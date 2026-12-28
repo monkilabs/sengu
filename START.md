@@ -33,13 +33,13 @@ Say in `contract.md` what goes in and what comes out, for each name that others 
 - `addItem(basket, item)` of `basket.js`, used in `src/shop.js`. Takes a basket and an item with `id` and `price` in cents. Returns a new basket, and never changes the old one.
 ```
 
-In a typed language, a file such as `contract.ts` with the exported types does the same. If nobody else uses the folder, it needs no contract.
+In a typed language, a file such as `contract.ts` with the exported types can take its place. Then delete `contract.md`. If nobody else uses the folder, it needs no contract.
 
 ## 3. Let somebody else write the tests
 
 A session that has seen the code tests what the code does, mistakes included. So start a fresh one:
 
-> Write the acceptance tests for src/basket. Read only src/basket/SPEC.md and src/basket/contract.md, and no other file in that folder. Put the tests into src/basket/acceptance/. Test every requirement at least once, and start the title of the test with its ID, such as "BAS-1".
+> Write the acceptance tests for src/basket. Read only src/basket/SPEC.md and src/basket/contract.md, and no other file in that folder. Put the tests into src/basket/acceptance/. Replace the one that is there, and use the test tool of this project. Test every requirement at least once, and start the title of the test with its ID, such as "BAS-1".
 
 Run them. They all have to pass on the code you have. When one fails, either the spec is wrong or you have found a bug.
 
@@ -96,27 +96,28 @@ exceptions:
 
 **After every change in the folder, run `record` again,** even after a small one, and commit `unit.json` with it. Without that, the check says that the unit has changed since its record was written.
 
+**When a requirement changes,** write it into `SPEC.md` first. Then a fresh session changes the test, which has to fail on the old code, and another one changes the code until it passes. The check can't tell whether you did this: it sees that a test names the requirement, not what the test expects. [Changing a unit](MANIFESTO.md#changing-a-unit) has the details.
+
 You can stop here. You have a folder that somebody could understand without reading its code, and a check that it stays that way.
 
 ## 5. Delete the code, and have it built again
 
 First let another fresh session write three to five more tests from the spec, and keep them outside of the repository. The one that rebuilds the code never sees them.
 
-Commit what you have, because the next step copies only what is committed. Then make a copy without its history, so that nobody can look up the old code there, and delete the unit's code in it:
+Commit what you have, because the next step copies only what is committed. Then make a copy without its history, and delete the unit's code in it before Git sees it, so that nobody can look up the old code there:
 
 ```bash
 mkdir ../rebuild
 git archive HEAD | tar -x -C ../rebuild
 cd ../rebuild
-git init -q
-git add -A
 npm ci
-npx @monkilabs/sengu files basket | git --literal-pathspecs rm -q -f --pathspec-from-file=-
+npx @monkilabs/sengu files basket | tr '\n' '\0' | xargs -0 rm
+git init -q
 ```
 
 Start a fresh session in the copy:
 
-> src/basket has a spec, a contract and tests, and no code. Write the code, so that all tests in src/basket/acceptance/ pass. Don't change the spec, the contract or the tests. Where they leave something open, choose the simplest thing and tell me at the end what you had to guess.
+> src/basket has a spec, a contract and tests, and no code. Write the code, so that all tests in src/basket/acceptance/ pass. Don't change the spec, the contract or the tests, and don't look at anything outside of this folder. Where they leave something open, choose the simplest thing and tell me at the end what you had to guess.
 
 ## 6. See what was missing
 
@@ -126,6 +127,8 @@ Copy the tests that you kept outside into `src/basket/acceptance/` of the copy, 
 - **A hole in the spec.** Nobody had written it down. This is what you were looking for: add the requirement and a test, in your project.
 - **An accident in the old code** that nobody needs.
 
+A test that found something belongs in the project from now on, in `src/basket/acceptance/`. Keep the others outside, for the next rebuild.
+
 Keep the new code only if it isn't worse than the old. If you keep it, go back to your project, put only the new code in place of the old, and say who wrote it:
 
 ```bash
@@ -134,7 +137,7 @@ npx @monkilabs/sengu files basket | git --literal-pathspecs rm -q --pathspec-fro
 npx @monkilabs/sengu record --rebuilt --model vendor/model-5 --tool agent@3 basket
 ```
 
-Either way it counts as your first rebuild, so put its date into `manifest.yaml`:
+Either way it counts as your first rebuild, so put its date into `manifest.yaml`. `passed` says whether the new code was right at the first try, with the tests you had kept outside too:
 
 ```yaml
 last_rebuild: { unit: basket, date: 2027-01-31, passed: false }
