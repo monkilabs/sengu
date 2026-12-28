@@ -108,3 +108,20 @@ test('the first unit goes step by step as START.md says, up to the copy without 
     rmSync(copy, { recursive: true, force: true });
   }
 });
+
+/** The README's languages, by the name its language bar shows. A translation's prose may trail, and says that the English README is current. */
+const languages = [['README.md', 'English'], ['i18n/README.es.md', 'Español'], ['i18n/README.pt-BR.md', 'Português (Brasil)'], ['i18n/README.fr.md', 'Français'], ['i18n/README.de.md', 'Deutsch'], ['i18n/README.zh-CN.md', '简体中文']];
+
+test('every translation of the README has its commands and pictures, and links the others', () => {
+  const code = (path) => read(path).match(/^```[^\n]*\n[\s\S]*?^```$/gm);
+  const commands = (path) => [...read(path).matchAll(/^\| (`[^|]+`) \|/gm)].map(([, command]) => command);
+  const pictures = (path) => [...read(path).matchAll(/(?:src|srcset)="([^"]+)"/g)].map(([, target]) => join(dirname(path), target));
+  for (const [path] of languages) {
+    const bar = languages.map(([other, name]) => (other === path ? `**${name}**` : `[${name}](${relative(dirname(path), other)})`)).join(' · ');
+    assert.ok(read(path).includes(`\n${bar}\n`), `${path} has no language bar, or another one`);
+    assert.deepEqual(code(path), code('README.md'), path);
+    assert.deepEqual(commands(path), commands('README.md'), path);
+    assert.deepEqual(pictures(path), pictures('README.md'), path);
+    if (path !== 'README.md') assert.match(read(path), /^\*.*\]\(\.\.\/README\.md\).*\*$/m, `${path} doesn't say that the English README is current`);
+  }
+});

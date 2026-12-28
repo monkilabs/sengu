@@ -18,6 +18,7 @@ What helps most is a report from a real project: you deleted a unit and had it b
 | --- | --- |
 | The manifesto, or any other text | Keep to plain words and short sentences. Say a thing once. Don't name a company, a product or a model as the way to do it |
 | The script in [`templates/`](templates/) | Add a test, run `node --test` in that folder, and raise the version in `templates/package.json` and `check.mjs`. You need Node 22 or newer, and nothing else |
+| The [README](README.md) | Change its commands in the translations in [`i18n/`](i18n/) too, which `node --test scripts/docs.test.mjs` checks. Their text may follow later. A correction from somebody who speaks the language is very welcome |
 | A rule | Open an issue first. A rule needs a check, or a reason why a machine can't check it |
 
 Write the pull request for somebody who hasn't followed the discussion: what was wrong, what is different now, and how you know.
