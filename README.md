@@ -1,4 +1,9 @@
-# Sengu
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/sengu-logo-dark.svg">
+    <img src="brand/sengu-logo.svg" alt="Sengu" width="320">
+  </picture>
+</h1>
 
 **A manifesto for rebuildable software.** Keep the spec. Rebuild the code.
 
