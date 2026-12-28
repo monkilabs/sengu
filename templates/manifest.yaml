@@ -3,7 +3,7 @@
 # Put this file at the root of the repository, and let a person approve every
 # change to it (a code owner rule does that).
 #
-# check.mjs reads code, last_rebuild and exceptions. The other lines are for your own gates.
+# sengu reads code, last_rebuild and exceptions. The other lines are for your own gates.
 
 manifesto: "0.6"             # the version of MANIFESTO.md the project follows
 language: typescript         # the default, from its decision record; a second one needs a record too
@@ -26,7 +26,7 @@ gates: shared/gates@1.4.0    # where the shared checks live, pinned to a version
 # counts too, because what it found goes into the spec.
 last_rebuild: null           # { unit: area.unit-name, date: 2027-01-31, passed: true }
 
-# What you don't follow, or can't check yet. `rule` excuses what check.mjs finds
+# What you don't follow, or can't check yet. `rule` excuses what sengu finds
 # under that rule, for the whole project or only for the `units` you name. `gate`
 # names what you haven't built yet, one or several, and excuses nothing else.
 # Each entry needs an owner, a reason and an end date, and CI fails after that

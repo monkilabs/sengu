@@ -1,0 +1,40 @@
+{
+  "name": "@monkilabs/sengu",
+  "version": "0.6.0",
+  "description": "Checks that your software can be rebuilt from its specs: every requirement has a test, every unit names what it uses, and a rebuild knows which files may go",
+  "keywords": [
+    "spec-driven-development",
+    "rebuildable-software",
+    "specs",
+    "requirements",
+    "acceptance-tests",
+    "ai",
+    "llm",
+    "coding-agents"
+  ],
+  "homepage": "https://github.com/monkilabs/sengu#readme",
+  "bugs": "https://github.com/monkilabs/sengu/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/monkilabs/sengu.git",
+    "directory": "templates"
+  },
+  "license": "MIT",
+  "author": "MonkiLabs <hello@monkilabs.com>",
+  "bin": {
+    "sengu": "check.mjs"
+  },
+  "files": [
+    "check.mjs"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "prepublishOnly": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -4,7 +4,7 @@ Rules keep their numbers, so an exception still points at the right one.
 
 ## 0.6, December 2026
 
-The manifesto is called Sengu now, and units have a structure that a script can draw and check. To move from 0.5, copy `check.mjs` again and run it. It says which specs name the wrong units. Then run it with `list`.
+The manifesto is called Sengu now, and units have a structure that a script can draw and check. To move from 0.5, install the npm package [`sengu`](templates/README.md), or copy `check.mjs` again, and run it. It says which specs name the wrong units. Then run it with `list`.
 
 | Change | Because |
 | --- | --- |
@@ -13,8 +13,9 @@ The manifesto is called Sengu now, and units have a structure that a script can 
 | The README credits Chad Fowler, and says what we add to his work | We hadn't known his essays, and they are the closest to ours |
 | We no longer say that nobody proves a rebuild | [Somebody does](SOURCES.md#read-as-pages) |
 | [A unit never contains another one](MANIFESTO.md#what-a-unit-is), though its folder may lie inside another's | Nothing said so. A rebuild of the outer unit, taken literally, would have deleted the inner ones |
-| `check.mjs code` lists what a rebuild deletes | The files that stay shouldn't depend on how somebody reads a sentence |
-| `check.mjs list` writes `docs/units.md`, and the check fails when it's old | A person asked where the list of units was, and there was none |
+| The checks are an npm package, with a help and a version. The file can still be copied | A copy never hears of a new version |
+| `sengu code` lists what a rebuild deletes | The files that stay shouldn't depend on how somebody reads a sentence |
+| `sengu list` writes `docs/units.md`, and the check fails when it's old | A person asked where the list of units was, and there was none |
 | The check compares `depends_on` with the imports, and finds unknown units, shared IDs and circles | [34 of 39 specs were wrong](SCENARIOS.md#the-wrong-neighbours) |
 
 ## 0.5, December 2026

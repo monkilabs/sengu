@@ -1,0 +1,72 @@
+# Publishes @monkilabs/sengu after a merge that brings a new version.
+#
+# The version is the one in templates/package.json, raised in the pull request
+# that changes what the package ships: check.yml refuses one that forgets it. A
+# merge without a new version publishes nothing.
+#
+# No npm token is stored. npm trusts this workflow, by its file name and only in
+# the environment "npm", which GitHub gives only to main. Renaming the file or
+# the environment stops the releases until the trusted publisher on npm is
+# changed too.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    paths: ['templates/**', '.github/workflows/publish.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Is there a new version?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.ask.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Ask npm
+        id: ask
+        working-directory: templates
+        run: |
+          name=$(jq -r .name package.json)
+          version=$(jq -r .version package.json)
+          status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 "https://registry.npmjs.org/${name/\//%2f}/$version")
+          case "$status" in
+            200) echo "npm has $name $version already." ; echo "new=false" >> "$GITHUB_OUTPUT" ;;
+            404) echo "npm doesn't have $name $version yet." ; echo "new=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::npm answered $status" ; exit 1 ;;
+          esac
+
+  publish:
+    name: Publish to npm
+    needs: version
+    if: needs.version.outputs.new == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm takes this run's own token instead of a stored one
+    defaults:
+      run:
+        working-directory: templates
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: node --test
+      - run: npm publish

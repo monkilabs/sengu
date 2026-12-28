@@ -1,0 +1,89 @@
+// The package as npm would deliver it: packed, installed into an empty project, and used the way its README says.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, before, test } from 'node:test';
+
+const here = import.meta.dirname;
+const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+const readme = readFileSync(join(here, 'README.md'), 'utf8');
+const npm = (args, cwd) => execFileSync('npm', args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+let root;
+let packed;
+
+const put = (path, text) => {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), text);
+};
+const sengu = (...args) => {
+  const { status, stdout, stderr } = spawnSync('npx', ['--no-install', 'sengu', ...args], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' });
+  return { status, text: stdout + stderr };
+};
+/** The example in the README that starts with these words, as somebody would copy it. */
+const example = (start) => {
+  const block = [...readme.matchAll(/^( *)```\w*\n([\s\S]*?)^ *```$/gm)].find(([, , text]) => text.trimStart().startsWith(start));
+  assert.ok(block, `the README has no example that starts with ${start}`);
+  return block[2].split('\n').map((line) => line.slice(block[1].length)).join('\n');
+};
+
+before(() => {
+  root = mkdtempSync(join(tmpdir(), 'sengu-'));
+  [packed] = JSON.parse(npm(['pack', '--json', '--pack-destination', root], here));
+  put('package.json', '{ "name": "shop", "private": true }\n');
+  npm(['install', '--offline', '--no-audit', '--no-fund', '--save-dev', `./${packed.filename}`], root);
+});
+after(() => rmSync(root, { recursive: true, force: true }));
+
+test('it holds the script, the README and the licence, and nothing else', () => {
+  assert.deepEqual(packed.files.map(({ path }) => path).sort(), ['LICENSE', 'README.md', 'check.mjs', 'package.json']);
+  assert.equal(pkg.dependencies, undefined);
+});
+
+test('the script, the package and the manifesto have the same version', () => {
+  assert.equal(sengu('--version').text.trim(), pkg.version);
+  const [, manifesto] = /This is version (\d+\.\d+)\./.exec(readFileSync(join(here, '..', 'MANIFESTO.md'), 'utf8'));
+  assert.ok(pkg.version.startsWith(`${manifesto}.`), `${pkg.version} is not a version of ${manifesto}`);
+  assert.match(example('manifesto:'), new RegExp(`"${manifesto}"`));
+  assert.match(readFileSync(join(here, 'manifest.yaml'), 'utf8'), new RegExp(`^manifesto: "${manifesto}"`, 'm'));
+});
+
+test('the help names every command and option, and works in an empty folder', () => {
+  const { status, text } = sengu('--help');
+  assert.equal(status, 0);
+  for (const word of ['list', 'list --json', 'code unit.id', 'record', '--records-after-merge', '--model', '--tool', '--tests-by', '--reviewed-by', '--rebuilt', '--date', '--version']) assert.ok(text.includes(word), word);
+  assert.doesNotMatch(text, /^\/\/|^import /m);
+});
+
+test('the start in the README works as it is written', () => {
+  put('manifest.yaml', example('manifesto:'));
+  put('src/basket/SPEC.md', example('---'));
+  put('src/basket/acceptance/basket.test.js', example("test('BSK-1"));
+  put('src/basket/src/basket.js', 'export const basket = [];\n');
+  assert.match(sengu().text, /shop\.basket: has no unit\.json\. Run: npx sengu record/);
+  const [record] = example('npx sengu record').split('\n');
+  const made = sengu(...record.split(' ').slice(2));
+  assert.equal(made.status, 0, made.text);
+  const { status, text } = sengu();
+  assert.equal(status, 0, text);
+  assert.match(text, /Units: 1\. Requirements: 1\. Problems: 0\./);
+  assert.equal(sengu('list').status, 0);
+  assert.match(sengu('code', 'shop.basket').text, /^src\/basket\/src\/basket\.js$/m);
+  assert.match(sengu('nonsense').text, /npx sengu --help/);
+});
+
+test('where it is not installed, it never tells anybody to run a package of another name', () => {
+  // The way npx keeps a package that a project doesn't have.
+  const elsewhere = mkdtempSync(join(tmpdir(), 'sengu-npx-'));
+  const project = mkdtempSync(join(tmpdir(), 'sengu-none-'));
+  try {
+    mkdirSync(join(elsewhere, 'node_modules', '@monkilabs', 'sengu'), { recursive: true });
+    const script = join(elsewhere, 'node_modules', '@monkilabs', 'sengu', 'check.mjs');
+    writeFileSync(script, readFileSync(join(here, 'check.mjs')));
+    const { stderr } = spawnSync(process.execPath, [script, 'nonsense'], { cwd: project, encoding: 'utf8' });
+    assert.match(stderr, /: npx @monkilabs\/sengu --help$/m);
+  } finally {
+    for (const dir of [elsewhere, project]) rmSync(dir, { recursive: true, force: true });
+  }
+});
