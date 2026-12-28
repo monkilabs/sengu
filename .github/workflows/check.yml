@@ -26,6 +26,8 @@ jobs:
       # One test packs the npm package and uses it in an empty project.
       - run: node --test
         working-directory: templates
+      # Links, translations, and whether the README shows what the command really says.
+      - run: node --test scripts/docs.test.mjs
 
   version:
     name: What the package ships has a new version

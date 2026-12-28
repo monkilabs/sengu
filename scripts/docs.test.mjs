@@ -1,0 +1,96 @@
+// The documents hold together: links and anchors lead somewhere, and what they show is what the command says.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
+import { test } from 'node:test';
+
+const root = resolve(import.meta.dirname, '..');
+const read = (path) => readFileSync(join(root, path), 'utf8');
+const documents = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.md'], { cwd: root, encoding: 'utf8' }).split('\n').filter((path) => path && existsSync(join(root, path)));
+/** What GitHub makes of a heading. */
+const anchor = (heading) => heading.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu, '').replaceAll(' ', '-');
+const withoutCode = (text) => text.replace(/^ *```[\s\S]*?^ *```$/gm, '').replace(/`[^`\n]*`/g, (code) => code.replace(/[[\]()]/g, ''));
+const anchorsOf = (path) => new Set([...read(path).replace(/^ *```[\s\S]*?^ *```$/gm, '').matchAll(/^#+ (.+)$/gm)].map(([, heading]) => anchor(heading)));
+const blocks = (path) => [...read(path).matchAll(/^```(\w*)\n([\s\S]*?)^```$/gm)].map(([, kind, text]) => ({ kind, text }));
+
+test('every link in the documents leads to a file and a heading that are there', () => {
+  const broken = [];
+  for (const path of documents)
+    for (const [, target] of withoutCode(read(path)).matchAll(/\]\(([^)\s]+)\)/g)) {
+      const own = target.replace(/^https:\/\/github\.com\/monkilabs\/sengu\/blob\/main\//, () => `${relative(dirname(path), '.') || '.'}/`);
+      if (/^(https?:|mailto:)/.test(own)) continue;
+      const [file, heading] = own.split('#');
+      const at = file ? join(dirname(path), file) : path;
+      if (!existsSync(join(root, at))) broken.push(`${path}: ${target}`);
+      else if (heading && !anchorsOf(at).has(decodeURIComponent(heading))) broken.push(`${path}: ${target}`);
+    }
+  assert.deepEqual(broken, []);
+});
+
+/** A small project with a folder that becomes a unit, and the package where npx finds it. */
+function project() {
+  const dir = mkdtempSync(join(tmpdir(), 'sengu-docs-'));
+  const put = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  put('src/basket/basket.js', 'export const addItem = (basket, item) => [...basket, item];\n');
+  put('src/shop.js', "import { addItem } from './basket/basket.js';\naddItem([], {});\n");
+  put('package.json', '{ "type": "module" }\n');
+  put('.gitignore', 'node_modules\n');
+  cpSync(join(root, 'templates/check.mjs'), join(dir, 'node_modules/@monkilabs/sengu/check.mjs'));
+  const sh = (command, cwd = dir) => {
+    const script = join(dir, 'node_modules/@monkilabs/sengu/check.mjs');
+    const { status, stdout, stderr } = spawnSync('bash', ['-euo', 'pipefail', '-c', `npx() { shift; ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"; }\n${command}`], { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@example.com' } });
+    return { status, text: stdout + stderr };
+  };
+  assert.equal(sh('git init -q && git add -A && git commit -qm start').status, 0);
+  return { dir, put, sh, clean: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test('the README shows what the command really says', () => {
+  const { dir, sh, clean } = project();
+  try {
+    const [first, second, shown] = blocks('README.md').map(({ text }) => text.trim());
+    assert.equal(sh(first).status, 0);
+    const spec = join(dir, 'src/basket/SPEC.md');
+    writeFileSync(spec, readFileSync(spec, 'utf8').replace('One sentence: who needs this, and what they can do with it.', 'A buyer collects things.').replace(/^(- BAS-1.*)$/m, '$1\n- BAS-2  When it is empty, it says so.'));
+    const { status, text } = sh(second);
+    assert.equal(status, 1);
+    const own = (some) => some.replaceAll('npx sengu', 'npx @monkilabs/sengu');
+    for (const line of shown.split('\n')) assert.ok(own(text).includes(line), `${line}\nis not in\n${own(text)}`);
+  } finally {
+    clean();
+  }
+});
+
+test('the first unit goes step by step as START.md says, up to the copy without its code', () => {
+  const { dir, put, sh, clean } = project();
+  const copy = join(dir, '..', 'rebuild');
+  rmSync(copy, { recursive: true, force: true });
+  try {
+    const all = blocks('START.md').filter(({ kind }) => kind === 'bash').map(({ text }) => text);
+    const command = (start) => all.find((text) => text.startsWith(start)) ?? assert.fail(start);
+    assert.equal(sh(command('npx @monkilabs/sengu init')).status, 0);
+    const spec = join(dir, 'src/basket/SPEC.md');
+    writeFileSync(spec, readFileSync(spec, 'utf8').replace('One sentence: who needs this, and what they can do with it.', 'A buyer collects things.').replace('OPEN: When …, it …', 'When a thing is added, it is in the basket.'));
+    put('src/basket/acceptance/basket.test.js', "test('BAS-1 a thing that is added is there', () => {});\n");
+    const { status, text } = sh(command('npx @monkilabs/sengu record --model unknown'));
+    assert.equal(status, 0, text);
+    assert.match(text, /Units: 1\. Requirements: 1\. Problems: 0\./);
+    assert.equal(sh('git add -A && git commit -qm unit').status, 0);
+    const made = sh(command('mkdir ../rebuild'));
+    assert.equal(made.status, 0, made.text);
+    assert.equal(existsSync(join(copy, 'src/basket/basket.js')), false);
+    for (const kept of ['SPEC.md', 'contract.md', 'unit.json', 'acceptance/basket.test.js']) assert.equal(existsSync(join(copy, 'src/basket', kept)), true, kept);
+    assert.equal(existsSync(join(copy, 'src/shop.js')), true);
+    put('src/basket/basket.js', 'export const addItem = (basket, item) => basket.concat(item);\n');
+    const rebuilt = sh(command('npx @monkilabs/sengu record --rebuilt'));
+    assert.match(rebuilt.text, /basket: built by vendor\/model-5/);
+  } finally {
+    clean();
+    rmSync(copy, { recursive: true, force: true });
+  }
+});

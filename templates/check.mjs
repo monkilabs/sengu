@@ -1,60 +1,16 @@
 #!/usr/bin/env node
-// Sengu checks the rules of the manifesto for rebuildable software that a machine can check.
+// Sengu checks that your software can be rebuilt from its specs.
 // https://github.com/monkilabs/sengu
 //
-// Run it at the root of your repository:
-//
-//   sengu                       checks everything, and exits with 1 on a problem
-//   sengu --records-after-merge
-//                               leaves out rules 8 and 9, for a project where a job writes unit.json after
-//                               the merge. That job then runs Sengu without the option
-//   sengu list                  writes docs/units.md: every unit, what it's for, what it uses and who uses it
-//   sengu list --json           prints the same for tools, with the record of each unit
-//   sengu code unit.id          prints the files of a unit that a rebuild deletes, without the units inside its
-//                               folder. To delete them:
-//                               sengu code unit.id | git --literal-pathspecs rm -q --pathspec-from-file=-
-//   sengu record [options] [unit.id ...]
-//                               writes unit.json for every unit in whose folder something has changed, or for
-//                               the units you name
-//   sengu --help, sengu --version
-//
-// Options of record:
-//
-//   --model vendor/model-5      who wrote the code. Not needed when the code hasn't changed
-//   --tool agent@3              with which tool
-//   --tests-by vendor/model-7   who wrote the acceptance tests, or checked all of them. Needed again when they
-//                               have changed. Write "same session" if it was the session that wrote the code.
-//                               A low-risk unit without tests doesn't need it
-//   --reviewed-by vendor/model-6
-//                               for critical units. Counts for this change only
-//   --rebuilt                   the code was written anew, so its author and its age count from now. Needs the
-//                               names of the units. Without it, a new author is only the last one who changed it
-//   --date 2026-12-26           for code that is older than today
-//
-// Write models as maker/model, such as vendor/model-5: a critical unit needs its tests and its review from
-// another maker. Without a maker, the part before the first hyphen counts as one. Code that a person wrote has
-// the model person/their-name, and two people count as two makers. Code of an author that nobody knows has the
-// model "unknown".
-//
-// In a Git repository it looks at every file that Git doesn't ignore. Names that start with a dot are left out.
-// A SPEC.md under a folder called templates is no unit.
-//
-// Which units a unit uses stands in its spec, because the code can go. In JavaScript and TypeScript, Sengu reads
-// the imports, and says when the spec leaves one out: relative ones, short names from tsconfig.json or
-// jsconfig.json, and packages of the same repository that are one unit. For another language, let the gate for
-// module boundaries do it. It can't tell when a spec names a unit that the code no longer needs.
-//
-// It needs Node 22 or newer and nothing else. Where the package @monkilabs/sengu is installed, put npx before
-// each command. Without installing it, say "npx @monkilabs/sengu" instead of "sengu". You can also copy this file
-// into your repository: then it's "node check.mjs".
+// "sengu help" says what it can do. It needs Node 22 or newer and nothing else, so you can also copy this file into
+// your repository: then it's "node check.mjs" instead of "npx sengu".
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 /** The same as in package.json, for a copy that has none beside it. */
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const HOME = 'https://github.com/monkilabs/sengu';
 /** Outside a Git repository nobody can say which folders are generated, so these are taken to be. */
 const GENERATED = new Set(['node_modules', 'dist', 'build', 'out', 'coverage']);
@@ -70,10 +26,27 @@ const RISKS = ['critical', 'standard', 'low'];
 /** Specs that belong to no unit. Their tests can be anywhere. */
 const APP_SPECS = /^docs\/(flows\/.+|quality-targets)\.md$/;
 const ID = /^- ([A-Z][A-Z0-9]*-A?\d+)\b/gm;
+/** What a rule is about, for somebody who hasn't read the manifesto. */
+const RULES = { 1: 'the spec', 2: 'requirements and tests', 4: 'units', 6: 'the list of units', 7: 'exceptions', 8: 'who tests', 9: 'who wrote it' };
 /** Anywhere but in the template's own sentence about it. */
 const isOpen = (text) => /\bOPEN:/.test(text.replaceAll('`OPEN: …`', ''));
 
-const root = process.cwd();
+const root = rootOf(process.cwd());
+
+/** Where manifest.yaml is, going up as far as the Git repository does. */
+function rootOf(start) {
+  let top;
+  try {
+    top = resolve(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: start, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+  } catch {
+    return start;
+  }
+  for (let dir = start; dir !== dirname(dir); dir = dirname(dir)) {
+    if (existsSync(join(dir, 'manifest.yaml'))) return dir;
+    if (dir === top) break;
+  }
+  return existsSync(top) ? top : start;
+}
 /**
  * How to call it here. The short name works only where the package is installed: without it, npx would look for a
  * package called sengu, and that isn't this one. A copy goes by its path.
@@ -85,17 +58,153 @@ const today = new Date().toISOString().slice(0, 10);
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const hash = (text) => `sha256:${createHash('sha256').update(text).digest('hex').slice(0, 16)}`;
 
-// These two work anywhere, so they come before the first look at the repository.
-if (['--help', '-h', 'help'].includes(process.argv[2])) {
-  // The comment at the top of this file is the help.
-  const lines = read(fileURLToPath(import.meta.url)).split('\n').slice(1);
-  console.log(lines.slice(0, lines.findIndex((line) => !line.startsWith('//'))).map((line) => line.replace(/^\/\/ ?/, '')).join('\n'));
-  process.exit(0);
+const COMMANDS = {
+  check: {
+    options: { '--records-after-merge': false },
+    help: `${self}
+
+Checks everything, and exits with 1 when it finds a problem. Run it in your CI.
+
+It reads your files and runs none of them: a requirement counts as tested when the title of a test in acceptance/
+names its ID. A comment doesn't count, and neither does a test that is skipped.
+
+In JavaScript and TypeScript it also reads the imports, and says when a spec leaves out a unit that the code uses.
+For another language, let the gate for module boundaries do that. It can't tell when a spec names a unit that the
+code no longer needs.
+
+In a Git repository it looks at every file that Git doesn't ignore. Names that start with a dot are left out. A
+SPEC.md under a folder called templates is no unit.
+
+  --records-after-merge   leaves out rules 8 and 9, for a project where a job writes unit.json after the merge. That
+                          job then runs Sengu without the option`,
+  },
+  init: {
+    options: {},
+    help: `${self} init <folder>
+
+Makes a folder a unit. It writes a short SPEC.md for you to fill in, and one test that fails until you write it. In
+JavaScript and TypeScript it also looks up what others use from the folder, and notes it in contract.md. The first time
+it writes manifest.yaml too. It never changes a file that is there already.
+
+  ${self} init src/basket`,
+  },
+  record: {
+    options: { '--model': true, '--tool': true, '--tests-by': true, '--reviewed-by': true, '--date': true, '--rebuilt': false, '--correct': false },
+    help: `${self} record [options] [unit ...]
+
+Writes down who wrote the code and the tests, in the unit.json of every unit that has changed, or of the units you name.
+
+  ${self} record --model vendor/model-5 --tool agent@3 --tests-by vendor/model-7
+
+  --model         who wrote the code, as maker/model. A person is person/jana, and an author nobody knows is unknown.
+                  Not needed when the code hasn't changed
+  --tool          with which tool. Not needed for a person or an unknown author
+  --tests-by      who wrote the acceptance tests, or checked all of them. Needed again when they have changed. Write
+                  "same session" if it was the session that wrote the code. A low-risk unit without tests doesn't need it
+  --reviewed-by   who reviewed this change. Critical units need it, from another maker than the code
+  --date          for code that is older than today, such as 2026-12-26
+  --rebuilt       the code was written anew, so its author and its age count from now. Name the units
+  --correct       what the record says about the last author is wrong. Name the units, and say what is right`,
+  },
+  list: {
+    options: { '--json': false, '--write': false },
+    help: `${self} list
+
+Shows every unit and what it's for.
+
+  --write   writes ${LIST} instead: with what each unit uses, who uses it, and a drawing. From six units on, the check
+            wants this file and says when it's old
+  --json    prints everything for tools, with the record of each unit`,
+  },
+  files: {
+    options: {},
+    help: `${self} files <unit>
+
+Prints the files that a rebuild of this unit deletes, without the units inside its folder. Its spec, contract, tests,
+content and migrations aren't among them, because they stay. To delete them:
+
+  ${self} files shop.basket | git --literal-pathspecs rm -q --pathspec-from-file=-`,
+  },
+};
+/** Older names that still work. */
+const ALIASES = { code: 'files', ls: 'list' };
+const HELP = `Sengu checks that your software can be rebuilt from its specs.
+
+  ${self} init src/basket     makes a folder a unit: a spec, a test and manifest.yaml
+  ${self}                     checks everything, and says what is missing
+  ${self} record              writes down who wrote the code and the tests
+  ${self} list                shows every unit
+  ${self} files shop.basket   shows the files that a rebuild deletes
+
+  ${self} help record         explains a command and its options
+
+A unit is a folder with a SPEC.md. More: ${HOME}#readme`;
+
+/** The word that somebody probably meant. */
+function closest(word, words) {
+  const distance = (a, b) => {
+    let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  };
+  const [best] = words.map((other) => [distance(word, other), other]).sort(([a], [b]) => a - b);
+  return best && best[0] <= (word.length < 4 ? 1 : Math.max(2, Math.floor(word.length / 3))) ? best[1] : undefined;
 }
-if (['--version', '-v'].includes(process.argv[2])) {
-  console.log(VERSION);
-  process.exit(0);
+
+function stop(...lines) {
+  console.error(lines.join('\n'));
+  process.exit(1);
 }
+
+/** The command, its options and the rest. Whatever it doesn't know stops it, so that a typing error is never a pass. */
+function readArguments([first, ...more]) {
+  if (first === undefined) return { command: 'check', options: {}, names: [] };
+  if (['--version', '-v'].includes(first)) {
+    console.log(VERSION);
+    process.exit(0);
+  }
+  const isHelp = (word) => ['--help', '-h', 'help'].includes(word);
+  const named = isHelp(first) ? more[0] : first.startsWith('-') ? 'check' : first;
+  const command = ALIASES[named] ?? named;
+  if (command === undefined) {
+    console.log(HELP);
+    process.exit(0);
+  }
+  const words = Object.keys(COMMANDS);
+  if (!words.includes(command)) {
+    const meant = closest(command, words);
+    stop(`There is no command "${command}".${meant ? ` Did you mean "${meant}"?` : ''}`, `All commands: ${self} help`);
+  }
+  const rest = first.startsWith('-') ? [first, ...more] : more;
+  if (rest.some(isHelp) || isHelp(first)) {
+    console.log(COMMANDS[command].help);
+    process.exit(0);
+  }
+  const known = COMMANDS[command].options;
+  const options = {};
+  const names = [];
+  while (rest.length) {
+    const [word, given] = rest[0].startsWith('--') ? rest.shift().split(/=(.*)/s) : [rest.shift()];
+    if (!word.startsWith('-')) names.push(word);
+    else if (!(word in known)) {
+      const meant = closest(word, Object.keys(known));
+      stop(`"${command}" has no option ${word}.${meant ? ` Did you mean ${meant}?` : ''}`, `Its options: ${self} help ${command}`);
+    } else if (!known[word]) options[word.slice(2)] = true;
+    else {
+      const value = given ?? rest.shift();
+      if (!value || value.startsWith('--')) stop(`${word} needs a value. For example: ${self} record --model vendor/model-5 --tool agent@3 --tests-by vendor/model-7`);
+      options[word.slice(2)] = value;
+    }
+  }
+  if (command === 'check' && names.length) stop(`"check" looks at everything, so it takes no names.`);
+  if (command === 'list' && names.length) stop('"list" shows all units, so it takes no names.');
+  return { command, options, names };
+}
+const { command, options, names } = readArguments(process.argv.slice(2));
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -214,17 +323,22 @@ for (const unit of units) {
   unit.tested = parts.tests.length > 0;
   unit.coded = parts.code.length > 0;
   unit.file = join(unit.dir, 'unit.json');
-  unit.record = existsSync(unit.file) ? JSON.parse(read(unit.file)) : null;
+  try {
+    unit.record = existsSync(unit.file) ? JSON.parse(read(unit.file)) : null;
+  } catch {
+    stop(`${pathOf(unit.file)} can't be read, because it isn't valid JSON. Take it from Git again, or delete it and run: ${self} record`);
+  }
 }
 
-const [command, ...rest] = process.argv.slice(2);
-if (command === 'record') record(rest);
-else if (command === 'list' && (!rest.length || (rest.length === 1 && rest[0] === '--json'))) list(rest.length > 0);
-else if (command === 'code' && rest.length === 1) code(rest[0]);
-else if (command === undefined || (command === '--records-after-merge' && !rest.length)) check(command === undefined);
-else {
-  console.error(`Unknown: ${process.argv.slice(2).join(' ')}. What it takes: ${self} --help`);
-  process.exit(1);
+/** By its ID or by its folder, seen from where the command runs. */
+function unitCalled(name) {
+  const twins = units.filter((unit) => unit.id === name);
+  if (twins.length > 1) stop(`Several units are called ${name}: ${twins.map((twin) => twin.folder).join(', ')}. Give each its own ID.`);
+  const found = twins[0] ?? units.find((unit) => resolve(unit.dir) === resolve(name));
+  if (found) return found;
+  const all = units.map((unit) => unit.id).sort();
+  const meant = closest(name, all);
+  return stop(`No unit is called ${name}.${meant ? ` Did you mean ${meant}?` : ''}`, ...(all.length ? [`You have: ${all.slice(0, 10).join(', ')}${all.length > 10 ? `, and ${all.length - 10} more. All of them: ${self} list` : ''}`] : [`You have none yet. Start with one folder: ${self} init src/basket`]));
 }
 
 /** Short names for folders, from tsconfig.json and its like, for the files beside and below it. */
@@ -265,26 +379,34 @@ function packages() {
   return found;
 }
 
+const isScript = (file) => /\.([cm]?[jt]sx?|vue|svelte|astro)$/.test(file) && !/[._](test|spec)\.\w+$/.test(file);
+const withoutComments = (text) => text.replace(/^\s*(\/\/|\/?\*).*$/gm, '');
+
+/** The path that an import leads to, often without its ending. A package has none. */
+function pathFrom(file, from, short) {
+  if (/^\.\.?(\/|$)/.test(from)) return resolve(dirname(file), from);
+  for (const { name, target, dir } of short) {
+    if (!file.startsWith(dir)) continue;
+    const [start, end] = name.split('*');
+    if (end === undefined ? from === name : from.length >= name.length - 1 && from.startsWith(start) && from.endsWith(end))
+      return target.replace('*', () => from.slice(start.length, from.length - (end?.length ?? 0)));
+  }
+  return undefined;
+}
+
 /** Which units the code of each unit imports, with a file that does it. Its tests may use others. */
 function importsOf() {
-  const names = shortNames();
+  const short = shortNames();
   const known = packages();
   const target = (file, from) => {
-    if (/^\.\.?(\/|$)/.test(from)) return unitOf(resolve(dirname(file), from));
-    for (const { name, target, dir } of names) {
-      if (!file.startsWith(dir)) continue;
-      const [start, end] = name.split('*');
-      if (end === undefined ? from === name : from.length >= name.length - 1 && from.startsWith(start) && from.endsWith(end))
-        return unitOf(target.replace('*', () => from.slice(start.length, from.length - (end?.length ?? 0))));
-    }
-    return known.get(from.split('/').slice(0, from.startsWith('@') ? 2 : 1).join('/'));
+    const path = pathFrom(file, from, short);
+    return path ? unitOf(path) : known.get(from.split('/').slice(0, from.startsWith('@') ? 2 : 1).join('/'));
   };
   return new Map(units.map((unit) => {
     const used = new Map();
     for (const file of unit.code) {
-      if (!/\.([cm]?[jt]sx?|vue|svelte|astro)$/.test(file) || /[._](test|spec)\.\w+$/.test(file)) continue;
-      const text = read(file).replace(/^\s*(\/\/|\/?\*).*$/gm, '');
-      for (const [, , from] of text.matchAll(/\b(?:from|import|require)\s*\(?\s*(['"])([^'"\n]+)\1/g)) {
+      if (!isScript(file)) continue;
+      for (const [, , from] of withoutComments(read(file)).matchAll(/\b(?:from|import|require)\s*\(?\s*(['"])([^'"\n]+)\1/g)) {
         const other = target(file, from);
         if (other && other !== unit && !used.has(other)) used.set(other, pathOf(file));
       }
@@ -367,15 +489,14 @@ function loosely(text) {
   return text.replace(/-{3,}/g, '---').replace(/[ \t]+/g, ' ').replace(/ $/gm, '').trim();
 }
 
-function list(forTools) {
+function list() {
   const wrong = structure().filter(({ breaks }) => breaks);
-  for (const { rule, where, text } of wrong) console.error(`Rule ${rule}  ${where}: ${text}`);
-  if (wrong.length || !units.length) {
-    console.error(units.length ? 'The list would be wrong, so it was not written.' : 'No SPEC.md was found.');
-    process.exit(1);
-  }
-  if (forTools) {
-    const all = [...units].sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (const problem of wrong) console.log(lineOf(problem));
+  if (wrong.length) stop('The list would be wrong, so there is none. Repair this first.');
+  if (!units.length) stop(`There are no units yet. Start with one folder: ${self} init src/basket`);
+  const all = [...units].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const total = `${all.length} ${all.length === 1 ? 'unit' : 'units'}`;
+  if (options.json) {
     console.log(JSON.stringify({
       units: all.map(({ id, folder, purpose, risk, owner, shared, uses, ids, record }) => ({
         id, folder, purpose, risk, owner, shared, uses, used_by: all.filter((other) => other.uses.includes(id)).map((other) => other.id), requirements: ids, record,
@@ -383,20 +504,175 @@ function list(forTools) {
     }, null, 2));
     return;
   }
+  if (!options.write) {
+    const width = Math.max(...all.map(({ id }) => id.length));
+    for (const { id, risk, purpose, folder } of all) console.log(`${id.padEnd(width)}  ${(risk ?? '').padEnd(8)}  ${purpose || `(no purpose yet, see ${folder}/SPEC.md)`}`);
+    console.log(`\n${total}. ${self} list --write puts them into ${LIST}, with what uses what.`);
+    return;
+  }
   mkdirSync(dirname(join(root, LIST)), { recursive: true });
   const text = listText();
   // What a formatter did to the table stays.
-  if (!existsSync(join(root, LIST)) || loosely(read(join(root, LIST))) !== loosely(text)) writeFileSync(join(root, LIST), text);
-  console.log(`${LIST}: ${units.length} units.`);
+  const isOld = !existsSync(join(root, LIST)) || loosely(read(join(root, LIST))) !== loosely(text);
+  if (isOld) writeFileSync(join(root, LIST), text);
+  console.log(isOld ? `Wrote ${LIST} (${total}).` : `${LIST} is up to date (${total}).`);
 }
 
-function code(id) {
-  const [unit, ...twins] = units.filter((one) => one.id === id);
-  if (!unit || twins.length) {
-    console.error(unit ? `Several units are called ${id}.` : `No unit is called ${id}.`);
-    process.exit(1);
+function filesToDelete() {
+  if (names.length !== 1) stop(`Which unit? For example: ${self} files ${units[0]?.id ?? 'shop.basket'}`);
+  for (const file of unitCalled(names[0]).code) console.log(pathOf(file));
+}
+
+/** A file that starts a unit, unless there is one already. */
+function start(path, text, about, made) {
+  if (existsSync(join(root, path))) return;
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), text);
+  made.push([path, about]);
+}
+
+/** An ID from the folder, without the names that every project has: src/shop/basket is shop.basket. */
+function idFor(folder) {
+  const clean = (name) => name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/[^\w@-]/g, '').replace(/^-+|-+$/g, '');
+  const parts = (folder ? folder.split('/') : [basename(root)]).map(clean).filter(Boolean);
+  const own = parts.filter((name, index) => index === parts.length - 1 || !['src', 'app', 'apps', 'lib', 'libs', 'packages', 'features', 'modules', 'components'].includes(name));
+  const taken = new Set(units.map((unit) => unit.id));
+  const ids = [own.slice(-2).join('.'), own.join('.'), parts.join('.')].filter(Boolean);
+  return ids.find((id) => !taken.has(id)) ?? `${ids[0] ?? 'unit'}-${units.length + 1}`;
+}
+
+/** Three letters for the IDs of the requirements, and more when another spec has them. */
+function prefixFor(id) {
+  const letters = id.split('.').at(-1).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^[0-9]+/, '') || 'REQ';
+  const taken = new Set([...units, ...appSpecs].flatMap(({ ids }) => ids.map((one) => one.split('-')[0])));
+  const longer = Array.from(letters, (_, index) => letters.slice(0, index + 1)).filter((some) => some.length > 2 || some === letters);
+  const numbered = units.map((_, index) => `${letters}${index + 2}`);
+  return [...longer, ...numbered, `${letters}1`].find((one) => !taken.has(one));
+}
+
+/** What others import from a folder, with who does it, and what it imports itself: units, and files that belong to none. */
+function neighbours(dir) {
+  const short = shortNames();
+  const isInside = (path) => `${path}${sep}`.startsWith(dir);
+  const offered = new Map();
+  const needed = new Set();
+  const note = (file, what, from, whole) => {
+    const path = pathFrom(file, from, short);
+    if (!path || isInside(path) === isInside(file)) return;
+    if (isInside(file)) {
+      needed.add(path);
+      return;
+    }
+    // "{ a, b as c }" and "{ a, b: c }" both take a and b.
+    const found = (/\{([^}]*)\}/.exec(what)?.[1] ?? '').split(',').map((name) => name.trim().replace(/^type\s+/, '').split(/\s+as\s+|\s*:\s*/)[0]);
+    const rest = what.replace(/\{[^}]*\}/, '').replace(/[,\s]+$/, '').trim();
+    if (rest) found.push(rest.startsWith('*') ? '*' : whole);
+    for (const name of found.filter(Boolean)) offered.set(name, new Set(offered.get(name)).add(pathOf(file)));
+  };
+  for (const file of files.filter(isScript)) {
+    const text = withoutComments(read(file));
+    for (const [, what, , from] of text.matchAll(/\b(?:import|export)\s+(?:type\s+)?([^'"`;]*?)\s*from\s*(['"])([^'"\n]+)\2/g)) note(file, what, from, 'default');
+    for (const [, what, , from] of text.matchAll(/\b(?:const|let|var)\s+([^=;]+?)\s*=\s*(?:await\s+import|require)\s*\(\s*(['"])([^'"\n]+)\2/g)) note(file, what, from, '*');
   }
-  for (const file of unit.code) console.log(pathOf(file));
+  /** The file that is meant, whatever was left out of its name. */
+  const real = (path) => files.find((file) => file === path || file.startsWith(`${path.replace(/\.[cm]?jsx?$/, '')}.`) || file.startsWith(join(path, 'index.')));
+  const paths = [...needed];
+  return {
+    offered,
+    uses: [...new Set(paths.map((path) => unitOf(path)?.id).filter(Boolean))].sort(),
+    loose: [...new Set(paths.filter((path) => !unitOf(path)).map(real).filter(Boolean).map(pathOf))].sort(),
+  };
+}
+
+/** A test that fails, in the language of the folder and with the tool that the project has. */
+function firstTest(dir, id, requirement) {
+  const name = id.split('.').at(-1);
+  const kinds = [/\.([cm]?tsx?|vue|svelte|astro)$/, /\.[cm]?jsx?$/, /\.py$/];
+  const count = (some) => kinds.map((kind) => some.filter((file) => kind.test(file)).length);
+  const near = count(files.filter((file) => file.startsWith(dir)));
+  // A folder that is still empty gets the language of the project.
+  const [typed, plain, python] = near.some(Boolean) ? near : count(files);
+  if (!typed && !plain && !python) return null;
+  const by = 'Written from SPEC.md, by somebody who has not seen the code.';
+  if (python > typed + plain) return [`acceptance/test_${name.replaceAll('-', '_')}.py`, `# ${by}\n\n\ndef test_first_requirement():\n    """${requirement} ..."""\n    raise AssertionError("Not written yet")\n`];
+  let config = {};
+  for (let at = resolve(dir); ; at = dirname(at)) {
+    if (existsSync(join(at, 'package.json'))) {
+      try {
+        const one = JSON.parse(read(join(at, 'package.json')));
+        config = { type: config.type ?? one.type ?? 'commonjs', tools: { ...one.dependencies, ...one.devDependencies, ...config.tools } };
+      } catch {}
+    }
+    if (at === root || at === dirname(at)) break;
+  }
+  const { type, tools = {} } = config;
+  const ending = typed >= plain ? 'ts' : 'js';
+  const first = tools.vitest ? "import { test } from 'vitest';\n\n" : tools.jest || tools['@jest/globals'] ? '' : ending === 'ts' || type === 'module' ? "import { test } from 'node:test';\n\n" : "const { test } = require('node:test');\n\n";
+  return [`acceptance/${name}.test.${ending}`, `// ${by}\n${first}test('${requirement} …', () => {\n  throw new Error('Not written yet');\n});\n`];
+}
+
+function init() {
+  if (names.length !== 1) stop(`Which folder? For example: ${self} init src/basket`);
+  const at = resolve(names[0]);
+  const folder = pathOf(at);
+  if (folder.startsWith('..') || resolve(root, folder) !== at) stop(`${names[0]} is outside of this project (${root}).`);
+  if (existsSync(at) && !statSync(at).isDirectory()) stop(`${names[0]} is a file, and a unit is a folder. Move the file into one first, such as ${names[0].replace(/\.[^./\\]+$/, '')}/.`);
+  if (existsSync(join(at, 'SPEC.md'))) stop(`${names[0]} is a unit already. What it still needs: ${self}`);
+  const dir = at + sep;
+  const inFolder = (name) => (folder ? `${folder}/${name}` : name);
+  const id = idFor(folder);
+  const first = `${prefixFor(id)}-1`;
+  const { offered, uses, loose } = neighbours(dir);
+  let owner = 'team-or-person';
+  try {
+    owner = execFileSync('git', ['config', 'user.name'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || owner;
+  } catch {}
+  const title = id.split('.').at(-1).replace(/[-_]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
+  const made = [];
+  start(inFolder('SPEC.md'), `---
+id: ${id}
+risk: standard   # critical, standard or low
+owner: ${owner}
+depends_on: [${uses.join(', ')}]   # the IDs of other units it uses
+---
+
+# ${title}
+
+## Purpose
+
+${NO_PURPOSE}
+
+## Requirements
+
+One sentence for each thing it must do, with the numbers and what happens at the edge. Whoever writes the tests sees
+only this file and the contract.
+
+- ${first}  OPEN: When …, it …
+
+<!-- More sections, such as limits and stored data: ${HOME}/blob/main/templates/unit/SPEC.md -->
+`, 'what it must do, for you to fill in', made);
+  if (offered.size && !existsSync(join(at, 'contract.ts')) && !existsSync(join(at, 'contract.js'))) {
+    const nameOf = (name) => ({ default: 'The default export', '*': 'The whole module' })[name] ?? `\`${name}\``;
+    start(inFolder('contract.md'), `# What others use from this unit
+
+A rebuild keeps these names. Say for each one what goes in and what comes out.
+
+${[...offered].map(([name, users]) => `- ${nameOf(name)}, used in ${[...users].map((user) => `\`${user}\``).join(', ')}`).join('\n')}
+`, 'what others use from it, found in the imports', made);
+  }
+  const test = firstTest(dir, id, first);
+  if (test) start(inFolder(test[0]), test[1], 'one test, which fails until you write it', made);
+  start('manifest.yaml', `# What this project decides for itself. All settings: ${HOME}/blob/main/templates/manifest.yaml
+manifesto: "${VERSION.split('.').slice(0, 2).join('.')}"
+code: []             # folders in which every file has to belong to a unit, such as [src]
+last_rebuild: null   # { unit: ${id}, date: 2027-01-31, passed: true }
+exceptions: []       # rules you don't follow yet, each with an owner, a reason and an end date
+`, "your project's settings", made);
+  const width = Math.max(...made.map(([path]) => path.length));
+  console.log(`${names[0]} is a unit now, called ${id}.\n`);
+  for (const [path, about] of made) console.log(`  ${path.padEnd(width)}   ${about}`);
+  if (loose.length) console.log(`\nIt uses ${loose.join(', ')}, which ${loose.length === 1 ? 'belongs' : 'belong'} to no unit. Say in the spec what it needs from there, because whoever\nrebuilds it won't see the old code.`);
+  console.log(`\nNext: fill in ${inFolder('SPEC.md')}${test ? '' : `, test each requirement in ${inFolder('acceptance/')}`}, and run ${self}. It says what is still missing.`);
 }
 
 function changesOf({ record, hashes }) {
@@ -408,58 +684,83 @@ function familyOf(model) {
   return model.includes('/') ? model.split('/')[0] : model.split('-')[0];
 }
 
-function record(args) {
-  const options = {};
-  const named = [];
-  while (args.length) {
-    const arg = args.shift();
-    if (arg === '--rebuilt') options.rebuilt = true;
-    else if (arg.startsWith('--')) options[arg.slice(2)] = args.shift();
-    else named.push(arg);
-  }
-  const stop = (text) => {
-    console.error(text);
-    process.exit(1);
-  };
-  const unknown = named.filter((id) => !units.some((unit) => unit.id === id));
-  if (options.rebuilt && !named.length) stop('Name the units that were rebuilt, after the options.');
-  if (unknown.length) stop(`No unit is called ${unknown.join(', ')}.`);
+function record() {
+  if (!units.length) stop(`There are no units yet. Start with one folder: ${self} init src/basket`);
+  const named = names.map((name) => unitCalled(name).id);
+  for (const word of ['rebuilt', 'correct']) if (options[word] && !named.length) stop(`Name the units that ${word === 'rebuilt' ? 'were rebuilt' : 'you want to correct'}, after the options.`);
+  if (options.rebuilt && options.correct) stop('Take --rebuilt when the code is new, and --correct when the record was wrong. Not both.');
+  if (options.date && !/^\d{4}-\d{2}-\d{2}$/.test(options.date)) stop('--date needs a day such as 2026-12-26.');
+  // A person needs no tool, and nobody knows the one of an unknown author.
+  if (options.model && !options.tool) options.tool = options.model === 'unknown' ? 'unknown' : options.model.startsWith('person/') ? 'none' : undefined;
   const chosen = units.filter((unit) => (named.length ? named.includes(unit.id) : changesOf(unit).length > 0));
   // What a record from an older version of this script doesn't know counts as unchanged.
   const same = (unit, part) => (unit.record !== null && unit.record[part] === undefined && ['tests', 'rest'].includes(part)) || unit.record?.[part] === unit.hashes[part];
   const isSame = (unit) => Object.keys(unit.hashes).every((part) => same(unit, part));
   // A spec that several apps share has tests and no code, so nobody wrote it.
   const isNew = (unit) => unit.coded && (options.rebuilt || !unit.record?.built?.model);
-  // Who changed anything else didn't write the code. A unit that is named and hasn't changed gets the author it's given.
-  const isWritten = (unit) => isNew(unit) || (unit.coded && !same(unit, 'code')) || (named.length > 0 && isSame(unit) && options.model !== undefined);
+  // Who changed anything else didn't write the code.
+  const isWritten = (unit) => isNew(unit) || (unit.coded && !options.correct && !same(unit, 'code'));
   const testers = (unit) => (unit.risk === 'low' && !unit.tested ? NOBODY : (options['tests-by'] ?? (same(unit, 'tests') ? unit.record?.acceptance_tests_by : undefined)));
   const listOf = (some) => some.map((unit) => unit.id).join(', ');
   const written = chosen.filter(isWritten);
-  if (written.length && !(options.model && options.tool)) stop(`Say who wrote the code of ${listOf(written)}: --model and --tool.`);
   const untested = chosen.filter((unit) => !testers(unit));
-  if (untested.length) stop(`Say who wrote the acceptance tests of ${listOf(untested)}: --tests-by.`);
+  const missing = [];
+  if (written.length && !options.model) missing.push(`who wrote the code of ${listOf(written)} (--model and --tool)`);
+  else if (written.length && !options.tool) missing.push(`with which tool the code of ${listOf(written)} was written (--tool)`);
+  if (untested.length) missing.push(`who wrote the acceptance tests of ${listOf(untested)} (--tests-by)`);
+  if (missing.length) {
+    const example = [...(written.length ? ['--model vendor/model-5 --tool agent@3'] : []), ...(untested.length ? ['--tests-by vendor/model-7'] : [])].join(' ');
+    stop(`Say ${missing.join(', and ')}. For example:`, `  ${self} record ${example}`, 'A person is person/jana, and an author that nobody knows is unknown.');
+  }
+  // Without this, a wrong name would stay as the builder, and the right one would look like a later change.
+  const last = (unit) => (unit.record?.changed ?? unit.record?.built)?.model;
+  const wrong = chosen.filter((unit) => !isWritten(unit) && !options.correct && options.model && named.length && last(unit) && last(unit) !== options.model);
+  if (wrong.length) stop(`The code of ${listOf(wrong)} hasn't changed since ${last(wrong[0])} was written down. If that's wrong, add --correct. If the code was written anew, add --rebuilt.`);
+  if (!chosen.length) {
+    console.log(`Nothing has changed since the last record, so nothing was written.${options.model || options['tests-by'] ? ` To correct one: ${self} record --correct … ${units[0].id}` : ''}`);
+    return;
+  }
   for (const unit of chosen) {
-    const who = { model: options.model, tool: options.tool, date: options.date ?? today };
     const old = unit.record ?? {};
+    const entry = old.changed ?? old.built ?? {};
+    const right = options.correct && (options.model || options.date) ? { model: options.model ?? entry.model, tool: options.tool ?? entry.tool, date: options.date ?? entry.date ?? today } : null;
+    const who = { model: options.model, tool: options.tool, date: options.date ?? today };
     const next = {
       ...old,
       id: unit.id,
       ...unit.hashes,
-      built: isNew(unit) ? { ...old.built, ...who } : (old.built ?? null),
-      changed: isNew(unit) ? null : isWritten(unit) ? who : (old.changed ?? null),
+      built: isNew(unit) ? { ...old.built, ...who } : right && !old.changed ? { ...old.built, ...right } : (old.built ?? null),
+      changed: isNew(unit) ? null : isWritten(unit) ? who : right && old.changed ? right : (old.changed ?? null),
       acceptance_tests_by: testers(unit),
       reviewed_by: options['reviewed-by'] ?? (isSame(unit) && !isWritten(unit) ? old.reviewed_by : 'reviewed_by' in old ? null : undefined),
     };
     writeFileSync(unit.file, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`${unit.id}: ${isNew(unit) ? `built by ${who.model}` : isWritten(unit) ? `changed by ${who.model}` : 'the same code, so its authors stay'}`);
+    const author = isNew(unit) ? `built by ${who.model}` : isWritten(unit) ? `changed by ${who.model}` : right ? `corrected, ${old.changed ? 'changed' : 'built'} by ${right.model}` : 'the same code, so its authors stay';
+    console.log(`${unit.id}: ${author}${next.acceptance_tests_by && next.acceptance_tests_by !== NOBODY ? `, tests by ${next.acceptance_tests_by}` : ''}`);
   }
+  const alone = chosen.filter((unit) => testers(unit) === SAME);
+  if (alone.length) console.log(`\nThe check will stop at ${listOf(alone)}, because one session wrote both the code and its tests (rule 8). Let another session check all the tests and record it with --tests-by, or add an exception for rule 8 to manifest.yaml.`);
+}
+
+/** One problem as one line: the rule, the place and what to do. */
+function lineOf({ rule, where, text }) {
+  return `Rule ${rule} (${RULES[rule]})  ${where}: ${text}`;
+}
+
+/** The text of a test file that says what is tested: no comments, and no titles of tests that are skipped. */
+function testedIn(file) {
+  return read(file)
+    .replace(/^\s*(\/\/|\/?\*|#).*$/gm, '')
+    .replace(/\b(?:(?:test|it|describe|suite)\s*\.\s*(?:skip|todo|fixme)|x(?:it|test|describe))\s*\(\s*(['"`])(?:\\.|(?!\1)[\s\S])*\1/g, '')
+    .replace(/(['"`])(?:\\.|(?!\1).)*\1(\s*,\s*\{[^{}]*\b(?:skip|todo)\s*:\s*(?:true|['"`]))/g, '$2');
 }
 
 function check(withRecords) {
   const problems = [];
   const report = (rule, where, text) => problems.push({ rule, where, text });
   const manifest = readManifest();
-  if (!manifest) report(7, 'manifest.yaml', `is missing. Copy it from ${HOME}/blob/main/templates/manifest.yaml`);
+  if (!units.length && !manifest) stop('Nothing is set up here yet, so nothing was checked.', `Start with one folder: ${self} init src/basket`);
+  if (!manifest) report(7, 'manifest.yaml', `is missing. "${self} init" writes one with your next unit, or copy ${HOME}/blob/main/templates/manifest.yaml`);
 
   for (const [index, exception] of (manifest?.exceptions ?? []).entries()) {
     const missing = ['owner', 'reason', 'until'].filter((name) => !exception[name]);
@@ -473,10 +774,14 @@ function check(withRecords) {
   }
 
   const cited = new Map();
+  /** IDs that stand in a test file, though only in a comment or on a skipped test. */
+  const idle = new Set();
+  const pattern = /\b([A-Z][A-Z0-9]*)-A?\d+\b/g;
   const prefixes = new Set([...units, ...appSpecs].flatMap(({ ids }) => ids.map((id) => id.split('-')[0])));
   for (const file of files) {
     if (!pathOf(file).split('/').includes('acceptance') && !/[._](test|spec)\.\w+$|^test_/.test(basename(file))) continue;
-    for (const [id, prefix] of read(file).matchAll(/\b([A-Z][A-Z0-9]*)-A?\d+\b/g)) if (prefixes.has(prefix)) cited.set(id, [...(cited.get(id) ?? []), file]);
+    for (const [id, prefix] of testedIn(file).matchAll(pattern)) if (prefixes.has(prefix)) cited.set(id, [...(cited.get(id) ?? []), file]);
+    for (const [id] of read(file).matchAll(pattern)) idle.add(id);
   }
   for (const folder of manifest?.code ?? []) {
     for (const file of files) {
@@ -488,16 +793,17 @@ function check(withRecords) {
   problems.push(...structure());
   if (units.length > FEW_UNITS || existsSync(join(root, LIST))) {
     const old = existsSync(join(root, LIST)) ? loosely(read(join(root, LIST))) : null;
-    if (old !== loosely(listText())) report(6, LIST, `${old === null ? 'is missing' : 'is out of date'}. Run: ${self} list`);
+    if (old !== loosely(listText())) report(6, LIST, `${old === null ? 'is missing' : 'is out of date'}. Run: ${self} list --write`);
   }
   const known = new Map();
-  const asks = (where, text) => isOpen(text) && report(1, where, 'has an open question. Ask a person, and write the answer into the spec.');
+  const hint = (id) => (idle.has(id) && !cited.has(id) ? " A comment or a skipped test doesn't count." : '');
+  const asks = (where, text, file = where) => isOpen(text) && report(1, where, `has an open question. Ask a person, and write the answer over "OPEN:" in ${file}.`);
   for (const { id: spec, spec: text, ids } of appSpecs) {
     asks(spec, text);
     for (const id of ids) {
       if (known.has(id)) report(2, spec, `uses ${id}, which ${known.get(id)} has already.`);
       known.set(id, spec);
-      if (!cited.has(id)) report(2, spec, `${id} has no test. Name it in the title of one.`);
+      if (!cited.has(id)) report(2, spec, `${id} has no test. Name it in the title of one.${hint(id)}`);
     }
   }
   for (const unit of units) {
@@ -505,11 +811,11 @@ function check(withRecords) {
       if (known.has(id)) report(2, unit.id, `uses ${id}, which ${known.get(id)} has already.`);
       known.set(id, unit.id);
       // A rebuild deletes the tests beside the code, so they don't count.
-      if (!cited.get(id)?.some((file) => file.startsWith(join(unit.dir, 'acceptance') + sep))) report(2, unit.id, `${id} has no test in acceptance/. Name it in the title of one.`);
+      if (!cited.get(id)?.some((file) => file.startsWith(join(unit.dir, 'acceptance') + sep))) report(2, unit.id, `${id} has no test in acceptance/. Name it in the title of one.${hint(id)}`);
     }
     if (!unit.ids.length && !unit.shared && unit.risk !== 'low') report(2, unit.id, 'has no requirement with an ID. Only a low-risk unit can do without.');
     if (!RISKS.includes(unit.risk)) report(4, unit.id, `needs a risk in its SPEC.md: ${RISKS.join(', ')}.`);
-    asks(unit.id, unit.spec);
+    asks(unit.id, unit.spec, pathOf(join(unit.dir, 'SPEC.md')));
     if (!withRecords) continue;
 
     const { record } = unit;
@@ -521,7 +827,7 @@ function check(withRecords) {
     else if (changed.length) report(9, unit.id, `has changed since its record was written (${changed.join(', ')}). Run: ${self} record`);
 
     const tester = record?.acceptance_tests_by;
-    if (tester === SAME) report(8, unit.id, 'was tested by the session that wrote its code.');
+    if (tester === SAME) report(8, unit.id, 'was tested by the session that wrote its code. Let another one check all the tests, or add an exception for rule 8 to manifest.yaml.');
     // Whoever built it and whoever changed it last both wrote its code.
     const writers = [record?.built?.model, record?.changed?.model].filter(Boolean);
     if (unit.risk === 'critical' && writers.length) {
@@ -540,11 +846,14 @@ function check(withRecords) {
 
   const running = (manifest?.exceptions ?? []).filter((entry) => entry.until >= today && String(entry.rule) !== '7');
   const open = problems.filter(({ rule, where }) => !running.some((entry) => String(entry.rule) === String(rule) && (!entry.units || entry.units.includes(where))));
-  for (const { rule, where, text } of open) console.error(`Rule ${rule}  ${where}: ${text}`);
+  for (const problem of open) console.log(lineOf(problem));
+  if (open.length) console.log(`\nWhat the rules say: ${HOME}/blob/main/MANIFESTO.md#the-rules`);
   const waived = problems.length - open.length;
   console.log(`Units: ${units.length}. Requirements: ${known.size}. Problems: ${open.length}${waived ? `, and ${waived} under an exception` : ''}.`);
   if (!withRecords) console.log('Rules 8 and 9 were left out: the job that writes the records after the merge has to check them.');
-  if (manifest && !manifest.code.length) console.log('Files outside of units were not looked for: manifest.yaml names no folders under "code".');
-  if (!units.length) console.error('No SPEC.md was found, so nothing was checked.');
+  if (manifest && !manifest.code.length && units.length > FEW_UNITS) console.log('To find files that belong to no unit, name your code folders under "code" in manifest.yaml.');
+  if (!units.length) console.error(`There is no SPEC.md yet, so nothing was checked. Start with one folder: ${self} init src/basket`);
   process.exit(open.length || !units.length ? 1 : 0);
 }
+
+({ check: () => check(!options['records-after-merge']), init, record, list, files: filesToDelete })[command]();

@@ -1,0 +1,33 @@
+name: I rebuilt a unit
+description: What happened when the code was deleted and written again. Failed ones are welcome
+title: "Rebuild: "
+body:
+  - type: markdown
+    attributes:
+      value: Leave out what shouldn't be public. The kind of unit and what its spec was missing are enough.
+  - type: textarea
+    id: unit
+    attributes:
+      label: What did the unit do, and how big was it?
+      placeholder: "A CSV export, 120 lines, standard risk"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options: [The new version replaced the old one, "The new version was worse, so the old one stayed", It could not be built from the spec, We stopped before the end]
+    validations:
+      required: true
+  - type: textarea
+    id: missing
+    attributes:
+      label: What did the spec turn out to be missing?
+    validations:
+      required: true
+  - type: textarea
+    id: cost
+    attributes:
+      label: How long did it take, and would you do it again?
+    validations:
+      required: false

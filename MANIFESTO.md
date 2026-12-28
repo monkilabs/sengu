@@ -1,6 +1,6 @@
 # Sengu: a manifesto for rebuildable software
 
-An app is defined by its specs, contracts, acceptance tests, approved look and content, decisions and data. We keep those, and any part of the code can be rebuilt from them, by a better model or by a person. The name comes from [a shrine that is built again every 20 years](README.md#the-shrine-that-is-always-new).
+An app is defined by its specs, contracts, acceptance tests, approved look and content, decisions and data. We keep those, and any part of the code can be rebuilt from them, by a better model or by a person. The name comes from [a shrine that is built again every 20 years](WHY.md#the-shrine-that-is-always-new).
 
 "You" is a team that follows this, and "we" are its authors. Tools are named only as examples. This is a draft, and [The evidence is young](#the-evidence-is-young) says what we haven't tried.
 
@@ -37,7 +37,7 @@ The size is right when three things are true:
 | Word | Meaning here |
 | --- | --- |
 | Risk | What a failure of the unit would cost: critical, standard or low. It decides [how much the unit needs](#how-much-a-unit-needs) |
-| Contract | What a unit offers to others and expects from them: functions, types, addresses |
+| Contract | What a unit offers to others and expects from them: functions, types, addresses. [An example](START.md#2-write-down-what-it-must-do) |
 | Acceptance test | Checks a requirement through the contract, from outside. It survives a rebuild |
 | Driver | The layer below the acceptance tests. Only it knows which button, address or command to use |
 | Internal test | Checks how the code does it. It's deleted with the code |
@@ -45,7 +45,7 @@ The size is right when three things are true:
 | Gate | A check that can stop a merge: a script or, where no script can judge, a person who has to approve |
 | Mutation score | The share of small mistakes, put into the code on purpose, that the tests notice |
 | Strength | A unit's [score](#the-score), from 0 to 100 |
-| Drill | A rebuild done only to test the spec. Its code is thrown away |
+| Drill | A rebuild done to test the spec. Its code is thrown away, unless it turns out at least as good as the old |
 | Generator, codemod | Programs that need no model. One writes new code from a template, the other makes the same edit in many files |
 | Session | One run of a model, with a memory of its own. A fresh one knows only what it's given |
 | Family | All models from one maker. Each person counts as one too |
@@ -132,7 +132,7 @@ People read code only when a gate, a review or an incident points at it.
 When you have time for a rebuild, take the unit with the highest [priority](#what-gets-rebuilt-first), as long as that's 1 or more (a guess to start with). Otherwise the code stays as it is.
 
 1. **Strengthen the tests first,** while the old code still runs. If the mutation score is under the floor, improve the spec and the acceptance tests. This step matters most: a [case study](https://arxiv.org/abs/2610.17197) suggests that a rebuild keeps only what the tests exercise. Then work out the priority again. If it has dropped under 1, you're done.
-2. **Start fresh.** A new session gets what a change gets, in a copy of the repo without its history and without the unit's old code. [`sengu code`](templates/README.md) lists the files that go, and leaves out the units inside the folder. Settings of the build tools may stay.
+2. **Start fresh.** A new session gets what a change gets, in a copy of the repo without its history and without the unit's old code. [`sengu files`](templates/README.md) lists the files that go, and leaves out the units inside the folder. Settings of the build tools may stay.
 3. **Run every gate,** the held-out tests included.
 4. **Compare old and new** on the same recorded and generated inputs, and open the new version with data that the old one saved. Each difference is a bug, a missing requirement, or an accident that you [dropped on purpose](#getting-a-spec-out-of-existing-code). Only this step finds what users rely on and nobody wrote down.
 5. **Decide.** The new one replaces the old one only if it isn't worse (rule 11). If it loses, the unit waits for a better spec or a newer model.
@@ -168,7 +168,7 @@ By age alone, the marketing page would come first. Sign-in is left alone, becaus
 ```
 features/password-reset/
 ├── SPEC.md        kept      risk, owner, requirements, stored data, signals
-├── contract.ts    kept      public types and schemas
+├── contract.ts    kept      public types and schemas, or contract.md where the language has none
 ├── acceptance/    kept      acceptance tests
 ├── content/       kept      texts, translations and pictures, if the unit has any
 ├── migrations/    kept      only if the unit stores data in a database
@@ -177,8 +177,9 @@ features/password-reset/
 ```
 
 - A spec goes in the lowest folder that contains everything it describes. A flow across several units gets one in `docs/flows/`, and its tests are end-to-end tests.
-- The contract is written in the unit's language, or in OpenAPI or JSON Schema at a system boundary.
-- All units stand in one list, `docs/units.md`: what each is for, its risk, what it uses and who uses it. `sengu list` writes it from the specs, and nobody edits it. With `--json` it prints the same for tools, with each unit's record.
+- The contract is written in the unit's language, in plain sentences where the language has no types, or in OpenAPI or JSON Schema at a system boundary.
+- The code can lie in `src/`, as above, or directly in the unit's folder. Everything that isn't one of the kept names counts as code.
+- All units stand in one list, `docs/units.md`: what each is for, its risk, what it uses and who uses it. `sengu list --write` writes it from the specs, and nobody edits it. With `--json` it prints the same for tools, with each unit's record.
 - What a project decides for itself stands in [`manifest.yaml`](templates/manifest.yaml), at the root of its repo: the version of this document that it follows, its exceptions, its last drill and its floors.
 
 ### What a spec contains
@@ -316,7 +317,9 @@ Both rules here come from [AAID](https://dev.to/dawiddahl/aaid-augmented-ai-deve
 
 ## Gates
 
-Only [`sengu`](templates/README.md) comes with this document. It's a small npm package without dependencies, and you can also copy [the script](templates/check.mjs). The other gates are yours to set up, with a tool like those named here or a small script. So is the nightly job that works out [the scores](#the-score).
+Only [`sengu`](templates/README.md) comes with this document. It's a small npm package without dependencies, and you can also copy [the script](templates/check.mjs). The other gates are yours to set up, with a tool like those named here or a small script. So is the nightly job that works out [the scores](#the-score): no tool does that yet.
+
+**A small team starts with three:** `sengu`, the tests of the product, and types and lint. Add the next one when something has slipped through that it would have stopped.
 
 | Gate | Stops the merge when | Rule | Example tools |
 | --- | --- | --- | --- |
@@ -357,7 +360,7 @@ Gates that no single rule asks for:
 
 Rules 10 and 13 can't stop a merge. The nightly job reports a unit without a score, and an incident or a complaint stays open until it names its test.
 
-A gate that you don't have yet stands in the list of exceptions by its name. An empty list says that everything holds.
+A gate that you don't have yet stands in the list of exceptions by its name. For a project that follows the whole manifesto, an empty list says that everything holds. While you try one unit, it can stay empty.
 
 **A new gate starts softly.** For two weeks it only reports. Then today's value becomes the baseline, and nothing may get worse. The [floors for the mutation score](#how-much-a-unit-needs) come last, critical units first.
 
@@ -540,7 +543,7 @@ As far as we found, nobody has yet shown this working across a large app over ye
 
 ## Adoption
 
-1. **Try one unit,** as the [README](README.md#start-with-one-unit) describes. A gap in how you write specs would be copied into every unit. Done when the rebuild passes tests it never saw.
+1. **Try one unit,** [step by step](START.md). A gap in how you write specs would be copied into every unit. Done when the rebuild passes tests it never saw.
 2. **Put the shape into your template:** the unit generator, the spec template and `sengu`. Done when CI scaffolds a unit, and fails on one with a blank record.
 3. **Get one finished example approved,** if the product has anything to look at. Done when its pictures are in the look document.
 4. **Add the missing gates.** Done after two weeks of numbers.
@@ -548,7 +551,7 @@ As far as we found, nobody has yet shown this working across a large app over ye
 6. **[Rebuild](#rebuilding-a-unit) the unit with the highest priority.** Done when it has run in production for one release and its whole score is at least as high as before.
 7. **Extend to other projects,** one at a time.
 
-This is version 0.6. Move to a newer one on purpose, as you would upgrade a dependency, and give somebody the job.
+This is version 0.7. Move to a newer one on purpose, as you would upgrade a dependency, and give somebody the job.
 
 ### Is it worth it?
 
