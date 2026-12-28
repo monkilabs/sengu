@@ -132,11 +132,11 @@ People read code only when a gate, a review or an incident points at it.
 When you have time for a rebuild, take the unit with the highest [priority](#what-gets-rebuilt-first), as long as that's 1 or more (a guess to start with). Otherwise the code stays as it is.
 
 1. **Strengthen the tests first,** while the old code still runs. If the mutation score is under the floor, improve the spec and the acceptance tests. This step matters most: a [case study](https://arxiv.org/abs/2610.17197) suggests that a rebuild keeps only what the tests exercise. Then work out the priority again. If it has dropped under 1, you're done.
-2. **Start fresh.** A new session gets what a change gets, in a copy of the repo without its history and without the unit's old code. `check.mjs code` lists the files that go, and leaves out the units inside the folder. Settings of the build tools may stay.
+2. **Start fresh.** A new session gets what a change gets, in a copy of the repo without its history and without the unit's old code. [`sengu code`](templates/README.md) lists the files that go, and leaves out the units inside the folder. Settings of the build tools may stay.
 3. **Run every gate,** the held-out tests included.
 4. **Compare old and new** on the same recorded and generated inputs, and open the new version with data that the old one saved. Each difference is a bug, a missing requirement, or an accident that you [dropped on purpose](#getting-a-spec-out-of-existing-code). Only this step finds what users rely on and nobody wrote down.
 5. **Decide.** The new one replaces the old one only if it isn't worse (rule 11). If it loses, the unit waits for a better spec or a newer model.
-6. **Record it** with `check.mjs record --rebuilt` and the unit's ID, so that its age counts from now.
+6. **Record it** with `sengu record --rebuilt` and the unit's ID, so that its age counts from now.
 7. **Release gradually,** with the old version ready to restore for one release.
 
 **The drill** is steps 1 to 4 once a month, on a unit that had no drill yet, standard risk first, whatever its priority. A drill that fails has done its job, because what it found goes into the spec. `manifest.yaml` holds its date and result.
@@ -178,7 +178,7 @@ features/password-reset/
 
 - A spec goes in the lowest folder that contains everything it describes. A flow across several units gets one in `docs/flows/`, and its tests are end-to-end tests.
 - The contract is written in the unit's language, or in OpenAPI or JSON Schema at a system boundary.
-- All units stand in one list, `docs/units.md`: what each is for, its risk, what it uses and who uses it. `check.mjs list` writes it from the specs, and nobody edits it. With `--json` it prints the same for tools, with each unit's record.
+- All units stand in one list, `docs/units.md`: what each is for, its risk, what it uses and who uses it. `sengu list` writes it from the specs, and nobody edits it. With `--json` it prints the same for tools, with each unit's record.
 - What a project decides for itself stands in [`manifest.yaml`](templates/manifest.yaml), at the root of its repo: the version of this document that it follows, its exceptions, its last drill and its floors.
 
 ### What a spec contains
@@ -316,25 +316,25 @@ Both rules here come from [AAID](https://dev.to/dawiddahl/aaid-augmented-ai-deve
 
 ## Gates
 
-Only [`check.mjs`](templates/check.mjs) comes with this document. The other gates are yours to set up, with a tool like those named here or a small script. So is the nightly job that works out [the scores](#the-score).
+Only [`sengu`](templates/README.md) comes with this document. It's a small npm package without dependencies, and you can also copy [the script](templates/check.mjs). The other gates are yours to set up, with a tool like those named here or a small script. So is the nightly job that works out [the scores](#the-score).
 
 | Gate | Stops the merge when | Rule | Example tools |
 | --- | --- | --- | --- |
-| Spec links | A requirement has no acceptance test, a unit above low risk has no requirement, a test names an unknown ID, or a question is still `OPEN:` | 1, 2 | `check.mjs` |
+| Spec links | A requirement has no acceptance test, a unit above low risk has no requirement, a test names an unknown ID, or a question is still `OPEN:` | 1, 2 | `sengu` |
 | Spec moves along | A contract or an expected result changes and the spec doesn't | 1 | |
 | Neutral specs | A spec names a language, a framework or a model | 3 | A word list |
 | Fails first | The test of a new or changed behaviour already passes on the old code | 2 | |
-| Rebuild drill | There are more than five units, and the last drill is missing or over a month old | 4 | `check.mjs` |
-| Stray code | A file lies in no unit | 4 | `check.mjs`, for the folders that `manifest.yaml` names |
-| Structure | A unit has no ID of its own or doesn't say what it's for, a spec names a unit that doesn't exist or leaves out one that the code uses, or units use each other in a circle | 4 | `check.mjs`. It reads the code only in JavaScript and TypeScript |
-| List of units | It's older than the specs, or missing with more than five units | 6 | `check.mjs` |
+| Rebuild drill | There are more than five units, and the last drill is missing or over a month old | 4 | `sengu` |
+| Stray code | A file lies in no unit | 4 | `sengu`, for the folders that `manifest.yaml` names |
+| Structure | A unit has no ID of its own or doesn't say what it's for, a spec names a unit that doesn't exist or leaves out one that the code uses, or units use each other in a circle | 4 | `sengu`. It reads the code only in JavaScript and TypeScript |
+| List of units | It's older than the specs, or missing with more than five units | 6 | `sengu` |
 | Generated files | Rerunning a [generator](#generators) changes a file it owns, assistant instructions included | 5, 6 | The generator |
 | Duplication and dead code | Copied or unused code grows | 5, 6 | jscpd, Knip, Vulture |
 | Sourced facts | A fact that the product tells its users isn't kept as data, with its source and the day somebody checked it | 6 | |
-| Exceptions | One lacks an owner, a reason or an end date, or is over | 7 | `check.mjs` |
-| Separate writer | One session wrote the code and its acceptance tests, or on a critical unit one family did | 8 | `check.mjs`, as far as the record is honest |
-| Review | One that the [risk](#how-much-a-unit-needs) asks for is missing | 8 | `check.mjs`, for critical units |
-| Provenance | A unit's record is missing, blank, or older than what lies in its folder | 9 | `check.mjs` |
+| Exceptions | One lacks an owner, a reason or an end date, or is over | 7 | `sengu` |
+| Separate writer | One session wrote the code and its acceptance tests, or on a critical unit one family did | 8 | `sengu`, as far as the record is honest |
+| Review | One that the [risk](#how-much-a-unit-needs) asks for is missing | 8 | `sengu`, for critical units |
+| Provenance | A unit's record is missing, blank, or older than what lies in its folder | 9 | `sengu` |
 | Held-out tests | One fails | 8, 11 | |
 | Rebuilt unit | Its [score](#the-score) is lower than the old one's | 11 | |
 | Stored data | Data from the last version can't be read, or an old migration changed | 12 | An acceptance test, and a comparison with `main` |
@@ -348,7 +348,7 @@ Gates that no single rule asks for:
 | Mutation score | Changed code is under the floor for its risk | StrykerJS, PIT, mutmut, cargo-mutants |
 | End-to-end | An affected flow fails, or no test ran | Playwright, Cypress |
 | Contract break | A contract that others outside the repo use changes incompatibly | oasdiff, API Extractor, Buf |
-| Module boundaries | A package imports what it shouldn't. In a language that `check.mjs` can't read, also a unit that its spec doesn't name | dependency-cruiser, ArchUnit, import-linter |
+| Module boundaries | A package imports what it shouldn't. In a language that `sengu` can't read, also a unit that its spec doesn't name | dependency-cruiser, ArchUnit, import-linter |
 | New dependency | No decision record covers it | |
 | Speed and size | A limit in a spec is exceeded | Lighthouse CI, size-limit, k6 |
 | Types and lint | Any error, accessibility rules included | The language's own checker and linter |
@@ -399,7 +399,7 @@ Each unit has a record in `unit.json`:
 
 The hashes show whether the spec, the code, the acceptance tests or the rest have changed since. The rest is the contract, the content and the migrations. For code that a person wrote, the model is `person/` and a name. Where nobody knows the author, it's `unknown`.
 
-`check.mjs record` writes everything but the score, once you tell it who did the work. That happens in one of two places:
+`sengu record` writes everything but the score, once you tell it who did the work. That happens in one of two places:
 
 - **In the pull request,** as its last commit.
 - **After the merge,** in a job that reads the authors from the pull request's commits and then runs the full check. Build it before the first unit. Before the merge, `--records-after-merge` leaves out rules 8 and 9, so this isn't for a repo where a merge is a release.
@@ -541,7 +541,7 @@ As far as we found, nobody has yet shown this working across a large app over ye
 ## Adoption
 
 1. **Try one unit,** as the [README](README.md#start-with-one-unit) describes. A gap in how you write specs would be copied into every unit. Done when the rebuild passes tests it never saw.
-2. **Put the shape into your template:** the unit generator, the spec template and `check.mjs`. Done when CI scaffolds a unit, and fails on one with a blank record.
+2. **Put the shape into your template:** the unit generator, the spec template and `sengu`. Done when CI scaffolds a unit, and fails on one with a blank record.
 3. **Get one finished example approved,** if the product has anything to look at. Done when its pictures are in the look document.
 4. **Add the missing gates.** Done after two weeks of numbers.
 5. **Score one existing app.** Its parts need [specs](#getting-a-spec-out-of-existing-code) first, the riskiest ones before the others. Read past models from the commit history where it names them. Done when every unit has a score.

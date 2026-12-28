@@ -81,7 +81,7 @@ What happens when a project follows it, including what goes wrong, is in [Real-l
 2. Let one fresh session write the acceptance tests from those two, and another a few held-out tests. Keep the held-out ones somewhere else. All of them have to pass on the old code.
 3. Copy the repository without its history, and delete the unit's code there. Let a fresh session [rebuild it](MANIFESTO.md#rebuilding-a-unit).
 4. Run the held-out tests on the new code, and compare old and new. What was missing goes into the spec. Keep the new code only if it isn't worse.
-5. Copy [`templates/manifest.yaml`](templates/manifest.yaml) to the root of your repository and [`templates/check.mjs`](templates/check.mjs) into your CI. `node check.mjs record --model … --tool … --tests-by …` writes down who wrote the code that stayed. Add `--rebuilt` and the unit's ID for the new code, or `--date` for the old. This counts as your first drill, so put its date into `manifest.yaml`. From now on `node check.mjs` checks the rules.
+5. Copy [`templates/manifest.yaml`](templates/manifest.yaml) to the root of your repository, install the npm package [`sengu`](templates/README.md), and run `npx sengu` in your CI. `npx sengu record --model … --tool … --tests-by …` writes down who wrote the code that stayed. Add `--rebuilt` and the unit's ID for the new code, or `--date` for the old. This counts as your first drill, so put its date into `manifest.yaml`. From now on `npx sengu` checks the rules.
 6. Go on with [Adoption](MANIFESTO.md#adoption).
 
 We haven't tried all of this ourselves: our own units were new, so none got its spec from old code, and held-out tests are still ahead of us.
@@ -93,7 +93,7 @@ We haven't tried all of this ourselves: our own units were new, so none got its 
 | [`MANIFESTO.md`](MANIFESTO.md) | What a unit is, the 14 rules, and how to follow them |
 | [`SCENARIOS.md`](SCENARIOS.md) | Short stories of what happened, and which rule each one is about |
 | [`DIRECTIONS.md`](DIRECTIONS.md) | Ideas that we haven't tried, such as keeping the conversation with each commit |
-| [`templates/`](templates/) | The spec and the record of a unit, a project's [`manifest.yaml`](templates/manifest.yaml), and [`check.mjs`](templates/check.mjs). That script checks open questions, tests, the structure of units, records and exceptions (rules 1, 2, 4, 6, 7, 8 and 9), and writes the list of all units. It needs Node 22 or newer and nothing else |
+| [`templates/`](templates/) | The spec and the record of a unit, a project's [`manifest.yaml`](templates/manifest.yaml), and the npm package [`sengu`](templates/README.md). It checks open questions, tests, the structure of units, records and exceptions (rules 1, 2, 4, 6, 7, 8 and 9), and writes the list of all units. It needs Node 22 or newer and nothing else |
 | [`reports/`](reports/) | The field reports behind the stories, with all numbers |
 | [`SOURCES.md`](SOURCES.md) | What others wrote, and how closely we read it |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed from version to version, and why |
