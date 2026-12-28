@@ -1,0 +1,23 @@
+name: Something is wrong or unclear
+description: A rule, a text, a template or the script
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [A rule in the manifesto, The README or another text, A template, "The script (npx sengu)"]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      description: For a rule, name it. For the script, give the command, what it printed, and its version (npx sengu --version)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What would have been right?
+    validations:
+      required: false

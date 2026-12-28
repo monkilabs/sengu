@@ -2,6 +2,30 @@
 
 Rules keep their numbers, so an exception still points at the right one.
 
+## 0.7, December 2026
+
+Easier to start with. A reader who had never seen Sengu tried it on a small project, and this version answers what stopped them. The rules are the same. To move from 0.6, write `"0.7"` into `manifest.yaml`, and say `sengu list --write` where a script says `sengu list`. Units that other code imports from may need a contract now.
+
+| Change | Because |
+| --- | --- |
+| `sengu init <folder>` writes a spec, a failing test, the settings, and what others use from the folder | The start took three files by hand, and two of them had to be fetched from GitHub |
+| [Your first unit, step by step](START.md), with prompts | The README had six dense steps and no command for any of them |
+| The README is half as long, and starts with the command. The background is in [Why Sengu](WHY.md) | The first screen was about a shrine, and nothing on it said that there is something to try |
+| Only the title of a test counts: no comment, no other text, no notes in a `.md` file, and nothing in a skipped test or a skipped group | One line with three IDs in a comment made three requirements look tested |
+| A requirement counts also in bold, with `*`, with a number or in a table, and the check names one without an ID or without a text | `- **BAS-1** …` was no requirement at all, and nothing said so |
+| A unit that others import from needs a contract, unless its risk is low. A `contract.md` names what they use | The contract could be deleted, and the check still found 0 problems |
+| The test and the contract that `init` writes count only once somebody has filled them in | They made an empty unit look finished |
+| `record` points at the tests when a requirement has changed and they haven't. What it prints to copy has blanks in place of names, and keeps what you have typed | A changed number went green without a look, and an example's name was recorded as the author |
+| Typing errors in `manifest.yaml` are found: a folder that doesn't exist, an unknown rule, a missing colon, `unit:` for `units:` | The setting was ignored, without a word, and an exception for one unit became one for the whole project |
+| `sengu record --correct` repairs a wrong author, and a run that changes nothing says so | A second try with the right name did nothing, without a word |
+| `sengu record` asks for everything it needs at once, with an example. A person and an unknown author need no `--tool` | It took one failed run for each missing answer |
+| `sengu list` shows the units, and writes `docs/units.md` only with `--write` | Somebody who only wanted to look had a new file to keep up to date |
+| `sengu files` is the new name of `sengu code`. The old one still works | It sounded as if it wrote code |
+| A typing error gets "Did you mean …?", also in an option. Each command has a help of its own | A wrong option was ignored, and the help was 50 lines for everything |
+| It works from any folder of a Git repository, and takes a unit's folder in place of its ID | From a subfolder it said that `manifest.yaml` was missing |
+| Every problem says what its rule is about, and problems go to the normal output | "Rule 9" means nothing to somebody who hasn't read the rules |
+| The manifesto says that no tool works out the score yet, names three gates for a small team, and shows a contract | A reader wanted the score most, and learned late that it's only a proposal |
+
 ## 0.6, December 2026
 
 The manifesto is called Sengu now, and units have a structure that a script can draw and check. To move from 0.5, install the npm package [`sengu`](templates/README.md), or copy `check.mjs` again, and run it. It says which specs name the wrong units. Then run it with `list`.
@@ -9,7 +33,7 @@ The manifesto is called Sengu now, and units have a structure that a script can 
 | Change | Because |
 | --- | --- |
 | "Manifesto for LLM-driven development" is now "Sengu: a manifesto for rebuildable software" | It was never only about language models, and others already use the short form LLMDD |
-| [The story behind the name](README.md#the-shrine-that-is-always-new) opens the README | It explains the idea before the first rule does |
+| [The story behind the name](WHY.md#the-shrine-that-is-always-new) opens the README | It explains the idea before the first rule does |
 | The README credits Chad Fowler, and says what we add to his work | We hadn't known his essays, and they are the closest to ours |
 | We no longer say that nobody proves a rebuild | [Somebody does](SOURCES.md#read-as-pages) |
 | [A unit never contains another one](MANIFESTO.md#what-a-unit-is), though its folder may lie inside another's | Nothing said so. A rebuild of the outer unit, taken literally, would have deleted the inner ones |

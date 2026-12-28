@@ -1,7 +1,7 @@
 // A gate is tested with changes it must reject. Run it with: node --test
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -61,8 +61,9 @@ test('rule 4: a unit says which risk it has, in a word that this script knows', 
 
 test('rule 4: code that belongs to no unit, in the folders that the manifest names', () => {
   put('src/lost/helper.ts', 'export {};\n');
-  assert.match(passes(), /names no folders under "code"/);
+  passes();
   const text = readFileSync(join(root, 'manifest.yaml'), 'utf8');
+  put('apps/web/src/readme.md', '');
   put('manifest.yaml', `code: [src, apps/web/src]\n${text}`);
   rejects(/Rule 4 .*src\/lost\/helper\.ts/);
   put('src/lost/SPEC.md', '---\nid: shop.lost\nrisk: low\n---\n\n## Purpose\n\nTo help.\n');
@@ -137,13 +138,13 @@ test('rule 7: an exception that is over excuses nothing, and no exception excuse
 
 test('rule 8: tests from the same session, whatever the risk, unless an exception says so', () => {
   run('record', ...by.slice(0, 4), '--tests-by', 'same session', 'shop.cart');
-  rejects(/Rule 8 .*session that wrote its code/);
+  rejects(/Rule 8 .*shop\.cart: one session wrote the code and its tests.*record --tests-by <maker\/model> shop\.cart/);
   manifest(exception(8, day(30)));
   assert.match(passes(), /and 1 under an exception/);
   manifest();
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'low'));
   run('record');
-  rejects(/Rule 8 .*session that wrote its code/);
+  rejects(/Rule 8 .*shop\.cart: one session wrote the code and its tests.*record --tests-by <maker\/model> shop\.cart/);
 });
 
 test('rule 8: a critical unit needs tests from another family', () => {
@@ -555,7 +556,7 @@ test('the list says what every unit is for, what it uses and who uses it', () =>
   unit('lib/mail', 'mail.send');
   put('docs/flows/checkout.md', '# From the cart to the receipt\n');
   recorded();
-  assert.equal(run('list').status, 0);
+  assert.equal(run('list', '--write').status, 0);
   const list = readFileSync(join(root, 'docs/units.md'), 'utf8');
   assert.match(list, /3 units/);
   assert.match(list, /^## mail$/m);
@@ -570,7 +571,7 @@ test('the list says what every unit is for, what it uses and who uses it', () =>
 test('rule 6: a list that is out of date, whatever a formatter did to its table', () => {
   unit('src/pay', 'shop.pay');
   recorded();
-  run('list');
+  run('list', '--write');
   const file = join(root, 'docs/units.md');
   const list = readFileSync(file, 'utf8');
   writeFileSync(file, list.replaceAll(' | ', '   | ').replaceAll('---', '--------').replaceAll('\n', '\r\n'));
@@ -578,7 +579,7 @@ test('rule 6: a list that is out of date, whatever a formatter did to its table'
   unit('src/pay', 'shop.pay', { purpose: 'Somebody pays.' });
   recorded();
   rejects(/Rule 6 .*docs\/units\.md: .*out of date/);
-  run('list');
+  run('list', '--write');
   passes();
 });
 
@@ -589,7 +590,7 @@ test('rule 6: more than five units need a list, and fewer can do without', () =>
   unit('src/e', 'shop.e');
   recorded();
   rejects(/Rule 6 .*docs\/units\.md: is missing/);
-  run('list');
+  run('list', '--write');
   passes();
 });
 
@@ -606,7 +607,7 @@ test('the list for tools has the same units, with the record of each', () => {
 
 test('a list is not written over a mistake that would make it wrong', () => {
   unit('src/pay', 'shop.cart');
-  const { status, text } = run('list');
+  const { status, text } = run('list', '--write');
   assert.equal(status, 1);
   assert.match(text, /shop\.cart/);
 });
@@ -656,7 +657,7 @@ test('a package with several units does not say which one is meant, so nothing i
 });
 
 const listed = () => {
-  assert.equal(run('list').status, 0);
+  assert.equal(run('list', '--write').status, 0);
   return readFileSync(join(root, 'docs/units.md'), 'utf8');
 };
 
@@ -695,11 +696,11 @@ test('a link in the list works for any folder name, also for the root of the rep
 
 test('no list is written when a unit has no ID, or names one that does not exist', () => {
   put('src/pay/SPEC.md', '---\nrisk: low\n---\n\n## Purpose\n\nTo pay.\n');
-  assert.equal(run('list').status, 1);
+  assert.equal(run('list', '--write').status, 1);
   unit('src/pay', 'shop.pay', { uses: ['shop.gone'] });
-  assert.equal(run('list').status, 1);
+  assert.equal(run('list', '--write').status, 1);
   unit('src/pay', 'shop.pay', { uses: ['shop.pay'] });
-  assert.equal(run('list').status, 1);
+  assert.equal(run('list', '--write').status, 1);
   assert.throws(() => readFileSync(join(root, 'docs/units.md')));
   unit('src/pay', 'shop.pay');
   listed();
@@ -725,7 +726,388 @@ test('a copy says how to call it, and the help and the version need no repositor
   put('scripts/rules.mjs', readFileSync(script, 'utf8'));
   put('src/cart/src/cart.ts', 'export const cart = [1];\n');
   const copy = (...args) => spawnSync(process.execPath, ['scripts/rules.mjs', ...args], { cwd: root, encoding: 'utf8' });
-  assert.match(copy().stderr, /shop\.cart: has changed .*Run: node scripts\/rules\.mjs record$/m);
+  assert.match(copy().stdout, /shop\.cart: has changed .*Run: node scripts\/rules\.mjs record --model <maker\/model> --tool <tool> shop\.cart$/m);
   put('src/cart/unit.json', 'not JSON');
   for (const word of ['--help', '-h', 'help', '--version', '-v']) assert.equal(copy(word).status, 0, word);
+});
+
+test('rule 2: a comment and a skipped test are no test', () => {
+  const says = (text) => {
+    put('src/cart/acceptance/cart.test.ts', text);
+    run('record', '--tests-by', 'vendor/model-7');
+    return run().text;
+  };
+  for (const text of [
+    '// CART-1 to do\n',
+    '/*\n * CART-1 to do\n */\n',
+    '# CART-1 to do\n',
+    "test.skip('CART-1 answers', () => {});\n",
+    "it.todo(\n  'CART-1 answers',\n);\n",
+    "xit('CART-1 answers', () => {});\n",
+    "test('CART-1 answers', { skip: true }, () => {});\n",
+    "test('CART-1 answers', { todo: 'later' }, () => {});\n",
+    "test('another one', () => {}); // CART-1 comes later\n",
+    "/*\nCART-1 to do\n*/\ntest('another one', () => {});\n",
+    "describe.skip('money', () => {\n  test('CART-1 answers', () => {});\n});\n",
+    "describe('money', { skip: true }, () => {\n  test('CART-1 answers', () => {});\n});\n",
+    "test.skip.each([[1, ')']])('CART-1 answers', () => {});\n",
+    "const note = 'see CART-1';\n",
+    "console.log('CART-1');\n",
+    "test('CART-1 answers');\n",
+  ])
+    assert.match(says(text), /CART-1 has no test in acceptance.*only the title of a test counts/, text);
+  for (const text of [
+    "test('CART-1 answers', () => {});\n",
+    "test.skip('another one', () => {});\ntest('CART-1 answers', () => {});\n",
+    "test('CART-1 answers', { timeout: 100 }, () => {});\n",
+    "describe.skip('money', () => { test('x', () => {}); });\nit(\n  `CART-1 answers // \\` now`,\n  () => {},\n);\n",
+    "test('it\\'s // no comment', () => {}); test(\"CART-1 answers\", () => {});\n",
+    "test.each([[1], [2]])('CART-1 answers %i', () => {});\n",
+    "for (const [id, text] of [['CART-1', 'answers']]) test(`${id} ${text}`, () => {});\n",
+    "Deno.test({ name: 'CART-1 answers', fn() {} });\n",
+    "test.skipIf(false)('CART-1 answers', () => {});\n",
+  ])
+    assert.match(says(text), /Problems: 0/, text);
+  rmSync(join(root, 'src/cart/acceptance/cart.test.ts'));
+  const inPython = (text) => {
+    put('src/cart/acceptance/test_cart.py', text);
+    run('record', '--tests-by', 'vendor/model-7');
+    return run().text;
+  };
+  assert.match(inPython('def test_it():\n    """CART-1 answers"""\n    assert True\n'), /Problems: 0/);
+  assert.match(inPython('def test_it():\n    assert True  # CART-1 comes later\n'), /CART-1 has no test/);
+  assert.match(inPython('@pytest.mark.skip(reason="later")\ndef test_it():\n    """CART-1 answers"""\n    assert True\n\n\ndef test_two():\n    assert True\n'), /CART-1 has no test/);
+  rmSync(join(root, 'src/cart/acceptance/test_cart.py'));
+  put('src/cart/acceptance/notes.md', 'CART-1 is hard to test.\n');
+  run('record', '--tests-by', 'vendor/model-7');
+  assert.match(run().text, /CART-1 has no test/);
+});
+
+test('what it does not know, it says, with what was probably meant', () => {
+  for (const [args, said] of [
+    [['recrod'], /no command "recrod"\. Did you mean "record"\?/],
+    [['lst'], /Did you mean "list"\?/],
+    [['record', '--modle', 'x'], /no option --modle\. Did you mean --model\?/],
+    [['record', '--model'], /--model needs a value/],
+    [['record', '--model', '--tool', 'x'], /--model needs a value/],
+    [['--records-after-mrge'], /Did you mean --records-after-merge\?/],
+    [['files', 'shop.crat'], /No unit is called shop\.crat\. Did you mean shop\.cart\?/],
+    [['files'], /Which unit\? .*files shop\.cart/],
+    [['check', 'shop.cart'], /takes no names/],
+  ]) {
+    const { status, text } = run(...args);
+    assert.equal(status, 1, args.join(' '));
+    assert.match(text, said);
+  }
+  assert.equal(run('check').status, 0);
+});
+
+test('every command explains itself, and every option is in the help', () => {
+  assert.match(run('help').text, /init src\/basket/);
+  for (const [command, words] of Object.entries({
+    check: ['--records-after-merge'],
+    init: ['SPEC.md'],
+    record: ['--model', '--tool', '--tests-by', '--reviewed-by', '--date', '--rebuilt', '--correct'],
+    list: ['--write', '--json'],
+    files: ['git'],
+  })) {
+    const { status, text } = run('help', command);
+    assert.equal(status, 0);
+    for (const word of words) assert.ok(text.includes(word), `${command} ${word}`);
+    assert.equal(run(command, '--help').text, text);
+  }
+  assert.equal(run('code', '--help').text, run('help', 'files').text);
+});
+
+test('a unit can be named by its folder, from anywhere in the project', () => {
+  assert.equal(run('files', 'src/cart').text, 'src/cart/src/cart.ts\n');
+  assert.equal(run('code', 'shop.cart').text, 'src/cart/src/cart.ts\n');
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  const inside = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: join(root, 'src/cart'), encoding: 'utf8' });
+  assert.match(inside().stdout, /Problems: 0\./);
+  assert.equal(inside('files', '.').stdout, 'src/cart/src/cart.ts\n');
+});
+
+test('a record with the wrong author can be corrected, and nothing else looks like a change', () => {
+  const file = join(root, 'src/cart/unit.json');
+  const now = () => JSON.parse(readFileSync(file, 'utf8'));
+  assert.match(run('record', '--model', 'person/jana').text, /Nothing has changed since the last record, so nothing was written\. To correct one/);
+  const { status, text } = run('record', '--model', 'person/jana', 'shop.cart');
+  assert.equal(status, 1);
+  assert.match(text, /hasn't changed since vendor\/model-5 was written down\. If that's wrong, add --correct/);
+  assert.equal(now().built.model, 'vendor/model-5');
+  assert.equal(run('record', '--correct', '--model', 'person/jana', '--date', '2025-03-01', 'shop.cart').status, 0);
+  assert.deepEqual([now().built, now().changed], [{ model: 'person/jana', tool: 'none', date: '2025-03-01' }, null]);
+  // After a change, the last author is the one that is corrected.
+  put('src/cart/src/cart.ts', 'export const cart = [1];\n');
+  run('record', '--model', 'a/1', '--tool', 'agent@3');
+  run('record', '--correct', '--model', 'b/1', 'shop.cart');
+  assert.deepEqual([now().built.model, now().changed.model, now().changed.tool], ['person/jana', 'b/1', 'agent@3']);
+  run('record', '--correct', '--tests-by', 'c/1', 'shop.cart');
+  assert.deepEqual([now().changed.model, now().acceptance_tests_by], ['b/1', 'c/1']);
+  passes();
+  assert.match(run('record', '--correct', '--model', 'b/1').text, /Name the units that you want to correct/);
+  assert.equal(run('record', '--correct', '--rebuilt', '--model', 'b/1', 'shop.cart').status, 1);
+});
+
+test('a person and an unknown author need no tool, and everything that is missing is asked for at once', () => {
+  rmSync(join(root, 'src/cart/unit.json'));
+  const { text } = run('record');
+  assert.match(text, /who wrote the code of shop\.cart .* and who wrote the acceptance tests of shop\.cart/);
+  assert.match(text, /record --model <maker\/model> --tool <tool> --tests-by <maker\/model>/);
+  assert.match(run('record', '--model', 'a/1', 'shop.cart').text, /record --model a\/1 --tool <tool> --tests-by <maker\/model> shop\.cart/);
+  assert.match(run('record', '--model', 'a/1', '--tests-by', 'b/1').text, /with which tool/);
+  assert.equal(run('record', '--model', 'unknown', '--tests-by', 'b/1').status, 0);
+  passes();
+  assert.match(run('record', '--correct', '--tests-by', 'same session', 'shop.cart').text, /check will stop at shop\.cart/);
+});
+
+test('the list is shown, and written only when somebody asks for it', () => {
+  const { status, text } = run('list');
+  assert.equal(status, 0);
+  assert.match(text, /^shop\.cart {2}standard {2}Somebody needs shop\.cart\.$/m);
+  assert.equal(existsSync(join(root, 'docs')), false);
+  assert.match(run('list', '--write').text, /Wrote docs\/units\.md \(1 unit\)/);
+  assert.match(run('list', '--write').text, /is up to date/);
+});
+
+test('a record that is no JSON is named, instead of a crash', () => {
+  put('src/cart/unit.json', '{');
+  rejects(/src\/cart\/unit\.json can't be read/);
+});
+
+test('init makes a unit out of code that is there already', () => {
+  rmSync(join(root, 'manifest.yaml'));
+  put('src/notes/notes.js', 'exports.listNotes = () => [];\n');
+  put('src/export/csv.js', "const { listNotes } = require('../notes/notes.js');\nconst { cart } = require('../cart');\n");
+  put('src/server.js', "const { toCsv, toText: text } = require('./export/csv.js');\n");
+  put('src/page.ts', "import all, { toCsv } from './export/csv';\nimport * as every from './export/csv';\n");
+  const { status, text } = run('init', 'src/export');
+  assert.equal(status, 0, text);
+  assert.match(text, /src\/export is a unit now, called export/);
+  assert.match(text, /It uses src\/notes\/notes\.js, which belongs to no unit/);
+  assert.match(readFileSync(join(root, 'src/export/SPEC.md'), 'utf8'), /^id: export\nrisk: standard .*\nowner: .+\ndepends_on: \[shop\.cart\]/m);
+  const contract = readFileSync(join(root, 'src/export/contract.md'), 'utf8');
+  assert.match(contract, /^- `toCsv` of `csv\.js`, used in `src\/page\.ts`, `src\/server\.js`$/m);
+  assert.match(contract, /^- `toText` of `csv\.js`, used in `src\/server\.js`$/m);
+  assert.match(contract, /^- The default export of `csv\.js`, used in `src\/page\.ts`$/m);
+  assert.match(contract, /^- The whole module of `csv\.js`, used in `src\/page\.ts`$/m);
+  // The spec that nobody has filled in yet can't pass.
+  const { text: said } = run();
+  assert.match(said, /Rule 1 .*export: has an open question.*src\/export\/SPEC\.md/);
+  assert.match(said, /Rule 4 .*export: doesn't say what it is for/);
+  assert.match(said, /Rule 9 .*export: has no unit\.json/);
+  assert.match(said, /Rule 2 .*src\/export\/acceptance\/export\.test\.js: still has the test that init wrote/);
+  assert.match(said, /Rule 4 .*export: doesn't say what goes in and what comes out of toCsv, .*Write it in src\/export\/contract\.md/);
+  assert.doesNotMatch(said, /manifest\.yaml/);
+  // The test that it wrote runs, and fails.
+  const made = spawnSync(process.execPath, ['src/export/acceptance/export.test.js'], { cwd: root, encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+  assert.equal(made.status, 1);
+  assert.match(made.stdout, /Not written yet/);
+});
+
+test('init never changes a file, and says why it cannot make a unit', () => {
+  const before = readFileSync(join(root, 'manifest.yaml'), 'utf8');
+  assert.match(run('init', 'src/cart').text, /is a unit already/);
+  assert.match(run('init').text, /Which folder\?/);
+  assert.match(run('init', '..').text, /outside of this project/);
+  put('src/one.js', '');
+  assert.match(run('init', 'src/one.js').text, /is a file, and a unit is a folder/);
+  put('src/new/contract.md', 'Ours.\n');
+  put('src/uses.js', "import { a } from './new/a.js';\n");
+  assert.equal(run('init', 'src/new').status, 0);
+  assert.equal(readFileSync(join(root, 'src/new/contract.md'), 'utf8'), 'Ours.\n');
+  assert.equal(readFileSync(join(root, 'manifest.yaml'), 'utf8'), before);
+});
+
+test('init writes the test for the language and the tool of the project', () => {
+  const made = (folder, name) => {
+    const { status, text } = run('init', folder);
+    assert.equal(status, 0, text);
+    return readFileSync(join(root, folder, 'acceptance', name), 'utf8');
+  };
+  put('src/typed/a.ts', '1;\n');
+  assert.match(made('src/typed', 'typed.test.ts'), /import \{ test \} from 'node:test'/);
+  put('package.json', '{ "devDependencies": { "vitest": "4" } }');
+  assert.match(made('src/later', 'later.test.ts'), /import \{ test \} from 'vitest'/);
+  put('package.json', '{ "devDependencies": { "jest": "30" } }');
+  assert.doesNotMatch(made('src/jested', 'jested.test.ts'), /import/);
+  put('src/snake/a.py', '');
+  assert.match(made('src/snake', 'test_snake.py'), /def test_.*"""SNA-1/s);
+  put('src/rust/a.rs', '');
+  rmSync(join(root, 'src/cart'), { recursive: true });
+});
+
+test('init finds an ID and a prefix that nobody has', () => {
+  const start = (folder) => {
+    assert.equal(run('init', folder).status, 0, folder);
+    const text = readFileSync(join(root, folder, 'SPEC.md'), 'utf8');
+    return [/^id: (.+)$/m.exec(text)[1], /^- (\w+)-1/m.exec(text)[1]];
+  };
+  assert.deepEqual(start('src/shop/basket'), ['shop.basket', 'BAS']);
+  assert.deepEqual(start('apps/shop/basket'), ['apps.shop.basket', 'BASK']);
+  assert.deepEqual(start('src/shop/cart'), ['src.shop.cart', 'CAR']);
+  assert.deepEqual(start('features/password-reset'), ['password-reset', 'PAS']);
+  assert.deepEqual(start('src/v2'), ['v2', 'V2']);
+  assert.deepEqual(start('lib/a/b/v2'), ['b.v2', 'V22']);
+});
+
+test('nothing is set up yet, so it says how to start', () => {
+  rmSync(join(root, 'src'), { recursive: true });
+  rmSync(join(root, 'manifest.yaml'));
+  for (const command of ['check', 'list', 'record']) {
+    const { status, text } = run(command);
+    assert.equal(status, 1);
+    assert.match(text, /Start with one folder: .* init src\/basket/);
+  }
+});
+
+test('rule 2: a requirement counts however its line is written, and one that nobody could test is named', () => {
+  for (const line of ['- **CART-2** Is empty at first.', '* CART-2 Is empty at first.', '1. CART-2 Is empty at first.', '  - CART-2  Is empty at first.', '| CART-2 | Is empty at first. |', '- `CART-2` Is empty at first.']) {
+    put('src/cart/SPEC.md', spec('shop.cart', 'CART', `${line}\n`));
+    rejects(/Rule 2 .*CART-2 has no test in acceptance/);
+  }
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- When it is empty, it says so.\n  - with a picture\n'));
+  rejects(/Rule 2 .*shop\.cart: has a requirement without an ID: "- When it is empty, it says so\."\. Start it with one/);
+  assert.doesNotMatch(run().text, /with a picture/);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- cart-2  Is empty at first.\n'));
+  rejects(/Rule 2 .*requirement without an ID: "- cart-2/);
+  put('src/cart/acceptance/more.test.ts', "test('CART-2', () => {});\n");
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-2\n'));
+  rejects(/Rule 2 .*CART-2 says nothing/);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-2  When …, the system …\n'));
+  rejects(/Rule 2 .*CART-2 is still the sentence from the template/);
+  put('src/cart/SPEC.md', `${spec('shop.cart', 'CART', '- CART-2  Is empty at first.\n')}\n## Not covered\n\n- Anything about taxes.\n`);
+  run('record', '--tests-by', 'b/1');
+  passes();
+});
+
+test('rule 4: a unit that others use needs a contract, and one in plain words names what they use', () => {
+  put('src/shop.js', "import { total, add as plus } from './cart/src/cart';\n");
+  passes();
+  rmSync(join(root, 'src/cart/contract.ts'));
+  run('record');
+  rejects(/Rule 4 .*shop\.cart: has no contract, and src\/shop\.js uses total\. Write into src\/cart\/contract\.md/);
+  put('src/cart/contract.md', '- `total` of `src/cart.ts`\n- `adder`\n');
+  run('record');
+  rejects(/Rule 4 .*shop\.cart: doesn't name add in its contract, and src\/shop\.js uses it/);
+  put('src/cart/contract.md', '- `total` of `src/cart.ts`\n- `add(cart, item)`\n');
+  run('record');
+  passes();
+  // Wiring that nobody has to rebuild needs none.
+  rmSync(join(root, 'src/cart/contract.md'));
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'low'));
+  run('record');
+  passes();
+});
+
+test('rule 7: what is mistyped in manifest.yaml is named', () => {
+  const says = (text, pattern) => {
+    put('manifest.yaml', text);
+    rejects(pattern);
+  };
+  says('code: [srcc]\nexceptions: []\n', /Rule 7 .*names the folder srcc under "code", which doesn't exist/);
+  says('exceptions\n  - rule: 9\n', /Rule 7 .*a line that is no setting: "exceptions"/);
+  says('exeptions: []\n', /Rule 7 .*a setting "exeptions"\. Did you mean "exceptions"\?/);
+  says(`exceptions:${exception(99, day(3))}\n`, /Rule 7 .*is for rule 99, and there are 14/);
+  says('last_rebuild: { unit: shop.cart, date: 28.12.2026 }\n', /Rule 7 .*last_rebuild without a day/);
+  says('last_rebuild: { unit: shop.crat, date: 2026-12-28 }\n', /Rule 7 .*Did you mean shop\.cart\?/);
+  says('last_rebuild: { unit: shop.gone, date: 2026-12-28 }\n', /Rule 7 .*no unit is called that\. If it has gone since, leave out its name/);
+  says(`last_rebuild: { unit: shop.cart, date: ${day(40)} }\n`, /Rule 7 .*which is still to come/);
+  // A mistyped name in an exception must not make it one for the whole project.
+  const mistyped = (lines) => `exceptions:\n  - rule: 9\n    owner: jana\n${lines}`;
+  says(mistyped('    reason: Later.\n    unit: [shop.other]\n    until: 2099-01-01\n'), /exception 1: has "unit", which is nothing that an exception can say\. Did you mean "units"\? Until that is right, it excuses nothing/);
+  says(mistyped('    reason: Later.\n    until: 2099-01-01\n    unit: [shop.other]\n'), /Did you mean "units"\?/);
+  says('exceptions: [{ rule: 9, owner: jana, reason: Later, until: 2099-01-01 }]\n', /has its exceptions on one line/);
+  says('apiVersion: v1\nkind: Pod\n', /has none of Sengu's settings, only apiVersion, kind/);
+  put('manifest.yaml', mistyped('    reason: >\n      Later, because\n      unit: this is text\n    until: 2099-01-01\n'));
+  passes();
+  put('manifest.yaml', 'last_rebuild: { date: 2026-12-28 }\nour_own_gate: 3\nexceptions:\n- rule: 9\n  owner: jana\n  reason: Later.\n  until: 2099-01-01\n');
+  passes();
+});
+
+test('the record says what is true: an exception, a rebuild, and a folder without code', () => {
+  const file = join(root, 'src/cart/unit.json');
+  manifest(exception(8, day(30)));
+  assert.doesNotMatch(run('record', '--tests-by', 'same session', 'shop.cart').text, /will stop/);
+  // The tests came from the session that wrote the old code, so somebody else wrote the new one.
+  const { text } = run('record', '--rebuilt', '--model', 'a/1', '--tool', 'agent@3', 'shop.cart');
+  assert.match(text, /built by a\/1, tests by vendor\/model-5/);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).acceptance_tests_by, 'vendor/model-5');
+  rmSync(join(root, 'src/cart/src'), { recursive: true });
+  assert.match(run('record').text, /shop\.cart: no code in its folder/);
+  assert.match(passes(), /Without any code in its folder: shop\.cart\./);
+  assert.match(run('record', '--tests-by', 'b/1').text, /To say who checked the tests of a unit, name it: .*record --tests-by b\/1 shop\.cart/);
+  assert.match(run('record', '--correct', '--tests-by', 'me', 'shop.cart').text, /--tests-by me doesn't say who that is/);
+});
+
+test('init takes the test runner from what "npm test" runs, and says when the folder is new', () => {
+  put('package.json', '{ "scripts": { "test": "node --test" }, "devDependencies": { "vitest": "4" } }');
+  assert.match(run('init', 'src/later').text, /src\/later is a new folder, and a unit now/);
+  assert.match(readFileSync(join(root, 'src/later/acceptance/later.test.ts'), 'utf8'), /from 'node:test'/);
+  assert.match(run('src/cart').text, /There is no command "src\/cart"\. To make it a unit: .* init src\/cart/);
+});
+
+test('rule 1: a question counts in other words too, where a requirement or the purpose should stand', () => {
+  for (const line of ['CART-2  TODO: how many?', 'CART-2  Holds ??? things.', 'CART-2  Open: how many?', 'CART-2  At most TBD things.']) {
+    put('src/cart/SPEC.md', spec('shop.cart', 'CART', `- ${line}\n`));
+    rejects(/Rule 1 .*shop\.cart: has an open question/);
+  }
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART').replace('Somebody needs shop.cart.', 'TODO'));
+  rejects(/Rule 4 .*shop\.cart: doesn't say what it is for/);
+  put('src/cart/SPEC.md', `${spec('shop.cart', 'CART')}\n## Why\n\nThe TODO list of 2024 asked for it.\n`);
+  run('record');
+  passes();
+});
+
+test('rule 4: of a module that is taken whole, the contract names what is used of it', () => {
+  rmSync(join(root, 'src/cart/contract.ts'));
+  put('src/cart/contract.md', '- `total(cart)` returns cents.\n');
+  put('src/shop.js', "import * as cart from './cart/src/cart';\ncart.total([]);\n");
+  run('record');
+  passes();
+  put('src/shop.js', "import * as cart from './cart/src/cart';\ncart.total([]);\ncart.empty();\n");
+  rejects(/Rule 4 .*doesn't name empty in its contract/);
+  put('src/shop.js', "const cart = await import('./cart/src/cart');\ncart?.empty();\nnew Other().cart.total();\n");
+  rejects(/Rule 4 .*doesn't name empty in its contract/);
+  // The name of the file in the path is no use of the variable that is called like it.
+  for (const line of ["import * as cart from './cart/src/cart.js';", "const cart = require('./cart/src/cart.js');"]) {
+    put('src/shop.js', `${line}\ncart.total([]);\n`);
+    passes();
+  }
+  put('src/cart/contract.md', '\n');
+  rejects(/Rule 4 .*shop\.cart: has an empty contract, and src\/shop\.js uses total/);
+  rmSync(join(root, 'src/cart/contract.md'));
+  put('src/cart/contract.ts', '// Later.\n');
+  rejects(/Rule 4 .*shop\.cart: has an empty contract/);
+});
+
+test('rule 8: tests by nobody knows whom prove nothing', () => {
+  run('record', '--tests-by', 'unknown', 'shop.cart');
+  rejects(/Rule 8 .*shop\.cart: has tests by nobody knows whom/);
+});
+
+test('the record points at the tests when a requirement has changed and they have not', () => {
+  const git = (...args) => assert.equal(spawnSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', ...args], { cwd: root }).status, 0);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-2  Holds 10 things.\n'));
+  put('src/cart/acceptance/two.test.ts', "test('CART-2', () => {});\n");
+  run('record', '--tests-by', 'b/1');
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-qm', 'one');
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-2  Holds 20 things.\n'));
+  assert.match(run('record').text, /CART-2 of shop\.cart has changed, and no test has\. Look at the tests/);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-2  Holds 30 things.\n'));
+  put('src/cart/acceptance/two.test.ts', "test('CART-2 holds 30', () => {});\n");
+  assert.doesNotMatch(run('record', '--tests-by', 'b/1').text, /Look at the tests/);
+});
+
+test('a command that it prints can be copied', () => {
+  assert.match(run('record', '--tests-by', 'same session').text, /record --tests-by "same session" shop\.cart/);
+  // It keeps what was typed already: without --rebuilt, the new code would go down as a change of the old.
+  put('src/cart/acceptance/more.test.ts', "test('CART-1 answers twice', () => {});\n");
+  assert.match(run('record', '--rebuilt', '--model', 'vendor/model-8', '--tool', 'agent@4', 'shop.cart').text, /record --rebuilt --model vendor\/model-8 --tool agent@4 --tests-by <maker\/model> shop\.cart\n/);
+  put('src/pay/SPEC.md', spec('shop.pay', 'PAY'));
+  put('src/pay/src/pay.ts', 'export const pay = 1;\n');
+  assert.match(run('record', '--date', '2025-03-01', '--model', 'unknown', 'shop.pay').text, /record --date 2025-03-01 --model unknown --tool unknown --tests-by <maker\/model> shop\.pay\n/);
 });

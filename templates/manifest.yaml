@@ -3,23 +3,11 @@
 # Put this file at the root of the repository, and let a person approve every
 # change to it (a code owner rule does that).
 #
-# sengu reads code, last_rebuild and exceptions. The other lines are for your own gates.
+# sengu reads code, last_rebuild and exceptions. The lines after "For your own gates"
+# are for checks that you set up yourself, and can wait until you do.
 
-manifesto: "0.6"             # the version of MANIFESTO.md the project follows
-language: typescript         # the default, from its decision record; a second one needs a record too
+manifesto: "0.7"             # the version of MANIFESTO.md the project follows
 code: []                     # folders in which every file has to belong to a unit, such as [src]. Empty means that nobody checks it
-
-# Lowest mutation score, in percent. Low-risk units have none.
-# These are starting guesses. Raise them as your scores rise.
-mutation_floor: { critical: 80, standard: 60 }
-
-# The one file that maps tiers to models, for all projects, and keeps what each
-# tier used before:
-#   premium: { vendor-a/model-6: 2026-10-01, vendor-a/model-5: 2026-03-01 }   # each with its first day
-#   standard: { vendor-a/model-5: 2026-10-01 }
-#   economy: { vendor-b/model-7-small: 2026-06-01 }
-models: shared/models.yaml
-gates: shared/gates@1.4.0    # where the shared checks live, pinned to a version
 
 # The last rebuild drill: a unit whose code was deleted and written again by a
 # session that never saw the old one. Do the first one early. One that failed
@@ -30,8 +18,9 @@ last_rebuild: null           # { unit: area.unit-name, date: 2027-01-31, passed:
 # under that rule, for the whole project or only for the `units` you name. `gate`
 # names what you haven't built yet, one or several, and excuses nothing else.
 # Each entry needs an owner, a reason and an end date, and CI fails after that
-# date. An empty list says that everything holds, so start with the
-# first example below.
+# date. While you try one unit, the list can stay empty. Once the project follows
+# the whole manifesto, an empty list says that everything holds, so copy the
+# first example then.
 exceptions: []
 #  - gate: >-
 #      Spec moves along, Neutral specs, Fails first, Generated files, Duplication and dead code, Sourced facts,
@@ -46,3 +35,20 @@ exceptions: []
 #    reason: The acceptance tests came from the session that wrote the code.
 #    until: 2027-03-31
 #    units: [shop.basket, shop.reminders]
+
+# For your own gates
+#
+# The default language, from its decision record. A second one needs a record too.
+# language: typescript
+
+# Lowest mutation score, in percent. Low-risk units have none.
+# These are starting guesses. Raise them as your scores rise.
+# mutation_floor: { critical: 80, standard: 60 }
+
+# The one file that maps tiers to models, for all projects, and keeps what each
+# tier used before:
+#   premium: { vendor-a/model-6: 2026-10-01, vendor-a/model-5: 2026-03-01 }   # each with its first day
+#   standard: { vendor-a/model-5: 2026-10-01 }
+#   economy: { vendor-b/model-7-small: 2026-06-01 }
+# models: shared/models.yaml
+# gates: shared/gates@1.4.0    # where the shared checks live, pinned to a version

@@ -1,6 +1,6 @@
 {
   "name": "@monkilabs/sengu",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Checks that your software can be rebuilt from its specs: every requirement has a test, every unit names what it uses, and a rebuild knows which files may go",
   "keywords": [
     "spec-driven-development",
@@ -20,12 +20,14 @@
     "directory": "templates"
   },
   "license": "MIT",
-  "author": "MonkiLabs <hello@monkilabs.com>",
+  "author": "MonkiLabs (https://github.com/monkilabs)",
   "bin": {
     "sengu": "check.mjs"
   },
   "files": [
-    "check.mjs"
+    "check.mjs",
+    "manifest.yaml",
+    "unit/SPEC.md"
   ],
   "scripts": {
     "test": "node --test",
