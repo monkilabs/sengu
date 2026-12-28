@@ -39,7 +39,7 @@ Rule 4 (units)  basket: doesn't say what goes in and what comes out of addItem. 
 Rule 1 (the spec)  basket: has an open question. Ask a person, and write the answer over "OPEN:" in src/basket/SPEC.md.
 ```
 
-Quand elle ne trouve plus rien, faites l'expérience : dans une copie du projet, supprimez le code et laissez une nouvelle session d'IA le reconstruire avec ce qui reste. Ce qui revient faux vous montre ce que personne n'avait écrit. **[Votre première unité, pas à pas](../START.md)** donne les prompts pour cela.
+Quand elle ne trouve plus rien, faites l'expérience : dans une copie du projet, supprimez le code et laissez une nouvelle session d'IA le reconstruire avec ce qui reste. Ce qui est mal reconstruit vous montre ce que personne n'avait écrit. **[Votre première unité, pas à pas](../START.md)** donne les prompts pour cela.
 
 ## À quoi cela ressemble
 
@@ -78,7 +78,7 @@ Mettez `npx @monkilabs/` devant chacune. `sengu help record` explique une comman
 
 **Quel est le minimum que je puisse faire cette semaine ?** Lancez `init` sur un dossier, écrivez sa spec et ses tests, et arrivez à 0 problème. Vous aurez alors une partie de votre application qu'une personne extérieure peut comprendre sans en lire le code.
 
-**Dois-je convertir tout le dépôt ?** Non. Sengu ne regarde que les dossiers qui ont un `SPEC.md`. Ajoutez-en un quand vous alliez de toute façon modifier cette partie.
+**Dois-je convertir tout le dépôt ?** Non. Sengu ne regarde que les dossiers qui ont un `SPEC.md`. Ajoutez-en un quand vous devez de toute façon modifier une partie.
 
 **Que faire quand cela échoue dans la CI ?** Chaque ligne nomme l'unité, le fichier et ce qu'il faut faire. Le plus souvent, quelqu'un a modifié le code ou la spec sans lancer `sengu record` ensuite. Ce que vous ne pouvez pas encore réparer va dans `manifest.yaml` comme [exception](../templates/manifest.yaml), avec un responsable, une raison et une date de fin.
 
@@ -96,7 +96,7 @@ Si vous l'essayez, [dites-nous comment cela s'est passé](https://github.com/mon
 
 | | |
 | --- | --- |
-| [Votre première unité](../START.md) | D'un ancien dossier à sa première reconstruction, avec les prompts |
+| [Votre première unité](../START.md) | D'un vieux dossier à sa première reconstruction, avec les prompts |
 | [Manifeste](../MANIFESTO.md) | Ce qu'est une unité, les 14 règles et comment les suivre |
 | [Pourquoi Sengu](../WHY.md) | Le problème, l'idée, et le sanctuaire que l'on reconstruit tous les 20 ans |
 | [Scénarios](../SCENARIOS.md) et [rapports](../reports/) | Ce qui s'est passé en conditions réelles, chiffres à l'appui |

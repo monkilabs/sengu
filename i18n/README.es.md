@@ -39,7 +39,7 @@ Rule 4 (units)  basket: doesn't say what goes in and what comes out of addItem. 
 Rule 1 (the spec)  basket: has an open question. Ask a person, and write the answer over "OPEN:" in src/basket/SPEC.md.
 ```
 
-Cuando ya no encuentre nada, haz el experimento: en una copia del proyecto, borra el código y deja que una sesión nueva de IA lo construya otra vez con lo que queda. Lo que vuelva mal te enseña lo que nadie había escrito. **[Tu primera unidad, paso a paso](../START.md)** tiene los prompts para hacerlo.
+Cuando ya no encuentre nada, haz el experimento: en una copia del proyecto, borra el código y deja que una sesión nueva de IA lo construya otra vez con lo que queda. Lo que salga mal te muestra lo que nadie había dejado por escrito. **[Tu primera unidad, paso a paso](../START.md)** tiene los prompts para hacerlo.
 
 ## Cómo se ve
 
@@ -54,7 +54,7 @@ src/basket/
 └── basket.js      the code, which can go
 ```
 
-De arriba abajo: lo que debe hacer, con una frase y un ID por requisito; lo que otros usan de ella; una prueba por requisito, escrita en otra sesión que el código; quién escribió el código y las pruebas; y el código, que se puede borrar.
+De arriba abajo: lo que debe hacer, con una frase y un ID por requisito; lo que otros usan de ella; una prueba por requisito, escrita en una sesión distinta de la del código; quién escribió el código y las pruebas; y el código, que se puede borrar.
 
 Un requisito es una frase, y el título de su prueba lo nombra:
 
@@ -78,9 +78,9 @@ Pon `npx @monkilabs/` delante de cada uno. `sengu help record` explica un comand
 
 **¿Qué es lo mínimo que puedo hacer esta semana?** Ejecuta `init` en una carpeta, escribe su especificación y sus pruebas, y llega a 0 problemas. Entonces tendrás una parte de tu aplicación que alguien de fuera puede entender sin leer su código.
 
-**¿Tengo que convertir todo el repositorio?** No. Sengu solo mira las carpetas que tienen un `SPEC.md`. Añade uno cuando vayas a cambiar esa parte de todos modos.
+**¿Tengo que convertir todo el repositorio?** No. Sengu solo mira las carpetas que tienen un `SPEC.md`. Añade uno cuando de todos modos vayas a cambiar una parte.
 
-**¿Qué hago cuando falla en la CI?** Cada línea nombra la unidad, el archivo y qué hacer. Casi siempre alguien cambió el código o la especificación y después no ejecutó `sengu record`. Lo que aún no puedas arreglar va a `manifest.yaml` como [excepción](../templates/manifest.yaml), con un responsable, un motivo y una fecha de fin.
+**¿Qué hago cuando falla en la CI?** Cada línea nombra la unidad, el archivo y qué hacer. La mayoría de las veces, alguien cambió el código o la especificación y después no ejecutó `sengu record`. Lo que aún no puedas arreglar va a `manifest.yaml` como [excepción](../templates/manifest.yaml), con un responsable, un motivo y una fecha de fin.
 
 **¿Qué reconstruyo primero?** Algo pequeño que no tenga que ver con dinero ni con el inicio de sesión, y que pocas partes más usen. Más adelante, lo que se rompe más a menudo.
 
@@ -88,7 +88,7 @@ Pon `npx @monkilabs/` delante de cada uno. `sengu help record` explica un comand
 
 ## En qué punto está
 
-Es un borrador. Hemos reconstruido tres unidades de un proyecto pequeño, y [las historias](../SCENARIOS.md) cuentan qué salió mal. Nuestras unidades eran nuevas, así que todavía no hemos sacado una especificación de código antiguo. [Qué más no hemos probado](../MANIFESTO.md#the-evidence-is-young).
+Es un borrador. Hemos reconstruido tres unidades de un proyecto pequeño, y [las historias](../SCENARIOS.md) cuentan qué salió mal. Nuestras unidades eran nuevas, así que nosotros mismos todavía no hemos sacado una especificación a partir de código antiguo. [Qué más no hemos probado](../MANIFESTO.md#the-evidence-is-young).
 
 Si lo pruebas, [cuéntanos cómo te fue](https://github.com/monkilabs/sengu/issues/new/choose). Una reconstrucción fallida es lo que más ayuda.
 
@@ -99,8 +99,8 @@ Si lo pruebas, [cuéntanos cómo te fue](https://github.com/monkilabs/sengu/issu
 | [Tu primera unidad](../START.md) | De una carpeta antigua a su primera reconstrucción, con prompts |
 | [Manifiesto](../MANIFESTO.md) | Qué es una unidad, las 14 reglas y cómo seguirlas |
 | [Por qué Sengu](../WHY.md) | El problema, la idea y el santuario que se vuelve a construir cada 20 años |
-| [Escenarios](../SCENARIOS.md) e [informes](../reports/) | Qué pasó en trabajo real, con los números |
+| [Escenarios](../SCENARIOS.md) e [informes](../reports/) | Qué pasó en el trabajo real, con los números |
 | [Plantillas](../templates/) | Una especificación completa, un `manifest.yaml` completo y el propio comando |
-| [Direcciones](../DIRECTIONS.md), [fuentes](../SOURCES.md), [cambios](../CHANGELOG.md) | Ideas sin probar, lo que han escrito otros y qué ha cambiado |
+| [Caminos por explorar](../DIRECTIONS.md), [fuentes](../SOURCES.md), [cambios](../CHANGELOG.md) | Ideas sin probar, lo que han escrito otros y qué ha cambiado |
 
 [Contribuir](../CONTRIBUTING.md) explica cómo ayudar. El texto está bajo [CC BY 4.0](../LICENSE), y todo lo que hay en `templates/`, bajo la [licencia MIT](../templates/LICENSE), así que puedes copiarlo en cualquier proyecto.

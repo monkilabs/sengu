@@ -39,7 +39,7 @@ Rule 4 (units)  basket: doesn't say what goes in and what comes out of addItem. 
 Rule 1 (the spec)  basket: has an open question. Ask a person, and write the answer over "OPEN:" in src/basket/SPEC.md.
 ```
 
-Quando ele não encontrar mais nada, faça o experimento: em uma cópia do projeto, apague o código e deixe uma sessão nova de IA construí-lo de novo com o que sobrou. O que voltar errado mostra o que ninguém tinha escrito. **[Sua primeira unidade, passo a passo](../START.md)** traz os prompts para isso.
+Quando ele não encontrar mais nada, faça o experimento: em uma cópia do projeto, apague o código e deixe uma sessão nova de IA construí-lo de novo com o que sobrou. O que sair errado mostra o que ninguém tinha deixado por escrito. **[Sua primeira unidade, passo a passo](../START.md)** traz os prompts para isso.
 
 ## Como fica
 
@@ -54,9 +54,9 @@ src/basket/
 └── basket.js      the code, which can go
 ```
 
-De cima para baixo: o que ela precisa fazer, com uma frase e um ID para cada requisito; o que os outros usam dela; um teste para cada requisito, escrito em outra sessão que não a do código; quem escreveu o código e os testes; e o código, que pode ir embora.
+De cima para baixo: o que ela precisa fazer, com uma frase e um ID para cada requisito; o que os outros usam dela; um teste para cada requisito, escrito em outra sessão que não a do código; quem escreveu o código e os testes; e o código, que pode ser descartado.
 
-Um requisito é uma frase, e o título do teste dele traz o seu ID:
+Um requisito é uma frase, e o título do teste correspondente traz o ID dele:
 
 ```markdown
 - BAS-1  When a buyer adds a thing twice, the basket shows it once, with the number 2.
@@ -78,9 +78,9 @@ Coloque `npx @monkilabs/` na frente de cada um. `sengu help record` explica um c
 
 **Qual é o mínimo que posso fazer nesta semana?** Rode `init` em uma pasta, escreva a especificação e os testes dela e chegue a 0 problemas. Aí você terá uma parte do seu app que uma pessoa de fora consegue entender sem ler o código.
 
-**Preciso converter o repositório inteiro?** Não. O Sengu só olha as pastas que têm um `SPEC.md`. Adicione um quando for mexer naquela parte de qualquer jeito.
+**Preciso converter o repositório inteiro?** Não. O Sengu só olha as pastas que têm um `SPEC.md`. Adicione um quando você já for mexer em uma parte.
 
-**O que faço quando ele falha na CI?** Cada linha traz a unidade, o arquivo e o que fazer. Na maioria das vezes, alguém mudou o código ou a especificação e não rodou `sengu record` depois. O que você ainda não consegue consertar vai para o `manifest.yaml` como [exceção](../templates/manifest.yaml), com um responsável, um motivo e uma data de fim.
+**O que faço quando ele falha na CI?** Cada linha traz a unidade, o arquivo e o que fazer. Na maioria das vezes, alguém mudou o código ou a especificação e não rodou `sengu record` depois. O que você ainda não consegue consertar vai para o `manifest.yaml` como [exceção](../templates/manifest.yaml), com um responsável, um motivo e uma data de término.
 
 **O que devo reconstruir primeiro?** Algo pequeno que não envolva dinheiro nem login, e que poucas outras partes usem. Mais tarde, o que quebra com mais frequência.
 
@@ -88,7 +88,7 @@ Coloque `npx @monkilabs/` na frente de cada um. `sengu help record` explica um c
 
 ## Em que pé está
 
-É um rascunho. Reconstruímos três unidades de um projeto pequeno, e [as histórias](../SCENARIOS.md) contam o que deu errado. Nossas unidades eram novas, então ainda não tiramos uma especificação de código antigo. [O que mais não testamos](../MANIFESTO.md#the-evidence-is-young).
+É um rascunho. Reconstruímos três unidades de um projeto pequeno, e [as histórias](../SCENARIOS.md) contam o que deu errado. Nossas unidades eram novas, então nós mesmos ainda não extraímos uma especificação a partir de código antigo. [O que mais não testamos](../MANIFESTO.md#the-evidence-is-young).
 
 Se você experimentar, [conte para a gente como foi](https://github.com/monkilabs/sengu/issues/new/choose). Uma reconstrução que falhou é o que mais ajuda.
 
@@ -99,7 +99,7 @@ Se você experimentar, [conte para a gente como foi](https://github.com/monkilab
 | [Sua primeira unidade](../START.md) | De uma pasta antiga à primeira reconstrução, com prompts |
 | [Manifesto](../MANIFESTO.md) | O que é uma unidade, as 14 regras e como segui-las |
 | [Por que Sengu](../WHY.md) | O problema, a ideia e o santuário que é construído de novo a cada 20 anos |
-| [Cenários](../SCENARIOS.md) e [relatórios](../reports/) | O que aconteceu em trabalho real, com os números |
+| [Cenários](../SCENARIOS.md) e [relatórios](../reports/) | O que aconteceu no trabalho real, com os números |
 | [Modelos](../templates/) | Uma especificação completa, um `manifest.yaml` completo e o próprio comando |
 | [Direções](../DIRECTIONS.md), [fontes](../SOURCES.md), [mudanças](../CHANGELOG.md) | Ideias não testadas, o que outros escreveram e o que mudou |
 

@@ -20,7 +20,7 @@
     "directory": "templates"
   },
   "license": "MIT",
-  "author": "MonkiLabs <hello@monkilabs.com>",
+  "author": "MonkiLabs (https://github.com/monkilabs)",
   "bin": {
     "sengu": "check.mjs"
   },

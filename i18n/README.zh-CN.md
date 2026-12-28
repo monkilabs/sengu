@@ -39,7 +39,7 @@ Rule 4 (units)  basket: doesn't say what goes in and what comes out of addItem. 
 Rule 1 (the spec)  basket: has an open question. Ask a person, and write the answer over "OPEN:" in src/basket/SPEC.md.
 ```
 
-等它什么问题都找不到了，就可以真正试一次：在项目的副本里删掉代码，让一个全新的 AI 会话根据剩下的内容重新构建。哪里做错了，就说明哪里没有人写下来。**[你的第一个单元，一步一步来](../START.md)** 提供了所需的提示词。
+等它什么问题都找不到了，就可以真正试一次：在项目的副本里删掉代码，让一个全新的 AI 会话根据剩下的内容重新构建。哪里做错了，就说明那里的要求没有人写下来。**[你的第一个单元，一步一步来](../START.md)** 提供了所需的提示词。
 
 ## 它长什么样
 

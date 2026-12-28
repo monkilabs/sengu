@@ -15,7 +15,7 @@
 
 KI schreibt immer mehr von unserem Code, und es kommen ständig bessere Modelle. Sengu ist für Teams, die einen Teil ihrer App löschen und neu bauen lassen wollen: besser als vorher, und ohne zu verlieren, was er tut.
 
-Das klappt nur, wenn alles, was dieser Teil tun muss, außerhalb des Codes aufgeschrieben ist. Sengu ist ein [Manifest](../MANIFESTO.md) mit 14 Regeln dafür und ein kleiner Befehl, der die sieben prüft, die ein Skript prüfen kann. Es ist kostenlos, hat keine Abhängigkeiten und schickt nichts irgendwohin.
+Das klappt nur, wenn alles, was dieser Teil tun muss, außerhalb des Codes aufgeschrieben ist. Sengu ist ein [Manifest](../MANIFESTO.md) mit 14 Regeln dafür und ein kleiner Befehl, der die sieben prüft, die ein Skript prüfen kann. Es ist kostenlos, hat keine Abhängigkeiten und verschickt keinerlei Daten.
 
 ## Probier es an einem Ordner aus
 
@@ -39,7 +39,7 @@ Rule 4 (units)  basket: doesn't say what goes in and what comes out of addItem. 
 Rule 1 (the spec)  basket: has an open question. Ask a person, and write the answer over "OPEN:" in src/basket/SPEC.md.
 ```
 
-Wenn es nichts mehr findet, machst du die Probe: Lösch in einer Kopie des Projekts den Code und lass ihn eine frische KI-Sitzung aus dem Rest neu bauen. Was falsch zurückkommt, zeigt dir, was niemand aufgeschrieben hatte. **[Deine erste Einheit, Schritt für Schritt](../START.md)** enthält die Prompts dafür.
+Wenn es nichts mehr findet, machst du die Probe: Lösch in einer Kopie des Projekts den Code und lass ihn von einer frischen KI-Sitzung aus dem Rest neu bauen. Was danach nicht stimmt, zeigt dir, was niemand aufgeschrieben hatte. **[Deine erste Einheit, Schritt für Schritt](../START.md)** enthält die Prompts dafür.
 
 ## So sieht es aus
 
@@ -72,13 +72,13 @@ Eine Anforderung ist ein Satz, und der Titel ihres Tests nennt ihre ID:
 | `sengu list` | Zeigt alle Einheiten |
 | `sengu files <unit>` | Zeigt die Dateien, die ein Neubau löscht |
 
-Setz vor jeden `npx @monkilabs/`. `sengu help record` erklärt einen Befehl und seine Optionen.
+Stell jedem `npx @monkilabs/` voran. `sengu help record` erklärt einen Befehl und seine Optionen.
 
 ## Fragen
 
 **Was ist das Mindeste, das ich diese Woche tun kann?** Lass `init` auf einem Ordner laufen, schreib seine Spezifikation und seine Tests und komm auf 0 Probleme. Dann hast du einen Teil deiner App, den Außenstehende verstehen, ohne den Code zu lesen.
 
-**Muss ich das ganze Repository umstellen?** Nein. Sengu sieht sich nur Ordner an, die eine `SPEC.md` haben. Leg eine an, wenn du den Teil sowieso ändern willst.
+**Muss ich das ganze Repository umstellen?** Nein. Sengu sieht sich nur Ordner an, die eine `SPEC.md` haben. Leg eine an, wenn du einen Teil sowieso ändern willst.
 
 **Was mache ich, wenn es in der CI fehlschlägt?** Jede Zeile nennt die Einheit, die Datei und was zu tun ist. Meist hat jemand den Code oder die Spezifikation geändert und danach `sengu record` nicht ausgeführt. Was du noch nicht beheben kannst, kommt als [Ausnahme](../templates/manifest.yaml) in die `manifest.yaml`, mit einer verantwortlichen Person, einem Grund und einem Enddatum.
 
@@ -86,9 +86,9 @@ Setz vor jeden `npx @monkilabs/`. `sengu help record` erklärt einen Befehl und 
 
 **Was sieht es nicht?** Ob stimmt, was du geschrieben hast. Es liest deine Dateien und führt keine aus. Es weiß also, dass ein Test eine Anforderung nennt, aber nicht, ob der Test gut ist oder durchläuft. Und Imports verfolgt es nur in JavaScript und TypeScript: In einer anderen Sprache kann es nicht erkennen, dass ein Vertrag fehlt.
 
-## Wie weit es ist
+## Stand der Dinge
 
-Es ist ein Entwurf. Wir haben drei Einheiten eines kleinen Projekts neu gebaut, und [die Berichte darüber](../SCENARIOS.md) sagen, was schiefging. Unsere Einheiten waren neu, deshalb haben wir selbst noch keine Spezifikation aus altem Code gewonnen. [Was wir sonst noch nicht ausprobiert haben](../MANIFESTO.md#the-evidence-is-young).
+Es ist ein Entwurf. Wir haben drei Einheiten eines kleinen Projekts neu gebaut, und [die Geschichten dazu](../SCENARIOS.md) erzählen, was schiefging. Unsere Einheiten waren neu, deshalb haben wir selbst noch keine Spezifikation aus altem Code gewonnen. [Was wir sonst noch nicht ausprobiert haben](../MANIFESTO.md#the-evidence-is-young).
 
 Wenn du es ausprobierst, [erzähl uns, wie es lief](https://github.com/monkilabs/sengu/issues/new/choose). Ein misslungener Neubau hilft am meisten.
 
