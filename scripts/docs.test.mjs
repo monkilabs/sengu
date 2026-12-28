@@ -86,8 +86,12 @@ test('the first unit goes step by step as START.md says, up to the copy without 
     assert.equal(existsSync(join(copy, 'src/basket/basket.js')), false);
     for (const kept of ['SPEC.md', 'contract.md', 'unit.json', 'acceptance/basket.test.js']) assert.equal(existsSync(join(copy, 'src/basket', kept)), true, kept);
     assert.equal(existsSync(join(copy, 'src/shop.js')), true);
-    put('src/basket/basket.js', 'export const addItem = (basket, item) => basket.concat(item);\n');
-    const rebuilt = sh(command('npx @monkilabs/sengu record --rebuilt'));
+    writeFileSync(join(copy, 'src/basket/basket.js'), 'export const addItem = (basket, item) => basket.concat(item);\n');
+    writeFileSync(join(copy, 'src/basket/helper.js'), 'export {};\n');
+    const rebuilt = sh(all.find((text) => text.includes('record --rebuilt')));
+    assert.equal(rebuilt.status, 0, rebuilt.text);
+    assert.match(readFileSync(join(dir, 'src/basket/basket.js'), 'utf8'), /concat/);
+    assert.equal(existsSync(join(dir, 'src/basket/helper.js')), true);
     assert.match(rebuilt.text, /basket: built by vendor\/model-5/);
   } finally {
     clean();

@@ -329,7 +329,7 @@ Only [`sengu`](templates/README.md) comes with this document. It's a small npm p
 | Fails first | The test of a new or changed behaviour already passes on the old code | 2 | |
 | Rebuild drill | There are more than five units, and the last drill is missing or over a month old | 4 | `sengu` |
 | Stray code | A file lies in no unit | 4 | `sengu`, for the folders that `manifest.yaml` names |
-| Structure | A unit has no ID of its own or doesn't say what it's for, a spec names a unit that doesn't exist or leaves out one that the code uses, or units use each other in a circle | 4 | `sengu`. It reads the code only in JavaScript and TypeScript |
+| Structure | A unit has no ID of its own or doesn't say what it's for, one that others use has no contract, a spec names a unit that doesn't exist or leaves out one that the code uses, or units use each other in a circle | 4 | `sengu`. It reads the code only in JavaScript and TypeScript |
 | List of units | It's older than the specs, or missing with more than five units | 6 | `sengu` |
 | Generated files | Rerunning a [generator](#generators) changes a file it owns, assistant instructions included | 5, 6 | The generator |
 | Duplication and dead code | Copied or unused code grows | 5, 6 | jscpd, Knip, Vulture |

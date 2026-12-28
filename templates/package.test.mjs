@@ -61,7 +61,7 @@ test('the two commands that the README starts with', () => {
   const [first, second] = example('npx @monkilabs/sengu init').trim().split('\n');
   const { status, text } = sengu(...first.split(' ').slice(2));
   assert.equal(status, 0, text);
-  assert.match(text, /src\/basket is a unit now/);
+  assert.match(text, /src\/basket is a new folder, and a unit now/);
   assert.equal(second, 'npx @monkilabs/sengu');
   assert.match(sengu().text, /Rule 1 .*basket: has an open question/);
   rmSync(join(root, 'src'), { recursive: true });

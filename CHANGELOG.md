@@ -4,7 +4,7 @@ Rules keep their numbers, so an exception still points at the right one.
 
 ## 0.7, December 2026
 
-Easier to start with. A reader who had never seen Sengu tried it on a small project, and this version answers what stopped them. The rules are the same. To move from 0.6, write `"0.7"` into `manifest.yaml`, and say `sengu list --write` where a script says `sengu list`.
+Easier to start with. A reader who had never seen Sengu tried it on a small project, and this version answers what stopped them. The rules are the same. To move from 0.6, write `"0.7"` into `manifest.yaml`, and say `sengu list --write` where a script says `sengu list`. Units that other code imports from may need a contract now.
 
 | Change | Because |
 | --- | --- |
@@ -12,6 +12,9 @@ Easier to start with. A reader who had never seen Sengu tried it on a small proj
 | [Your first unit, step by step](START.md), with prompts | The README had six dense steps and no command for any of them |
 | The README is half as long, and starts with the command. The background is in [Why Sengu](WHY.md) | The first screen was about a shrine, and nothing on it said that there is something to try |
 | A comment or a skipped test no longer counts as a test | One line with three IDs in a comment made three requirements look tested |
+| A requirement counts also in bold, with `*`, with a number or in a table, and the check names one without an ID or without a text | `- **BAS-1** …` was no requirement at all, and nothing said so |
+| A unit that others import from needs a contract, unless its risk is low. A `contract.md` names what they use | The contract could be deleted, and the check still found 0 problems |
+| Typing errors in `manifest.yaml` are found: a folder that doesn't exist, an unknown rule, a missing colon | The setting was ignored, without a word |
 | `sengu record --correct` repairs a wrong author, and a run that changes nothing says so | A second try with the right name did nothing, without a word |
 | `sengu record` asks for everything it needs at once, with an example. A person and an unknown author need no `--tool` | It took one failed run for each missing answer |
 | `sengu list` shows the units, and writes `docs/units.md` only with `--write` | Somebody who only wanted to look had a new file to keep up to date |

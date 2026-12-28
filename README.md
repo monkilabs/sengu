@@ -11,7 +11,7 @@
 
 AI writes more and more of our code, and better models keep coming. Sengu is for teams that want to delete a part of their app and have it built again, better, without losing what it does.
 
-That works only if everything the part must do is written down outside the code. Sengu is a [manifesto](MANIFESTO.md) of 14 rules for doing that, and a small command that checks them. It's free, has no dependencies, and sends nothing anywhere.
+That works only if everything the part must do is written down outside the code. Sengu is a [manifesto](MANIFESTO.md) of 14 rules for doing that, and a small command that checks the seven a script can check. It's free, has no dependencies, and sends nothing anywhere.
 
 ## Try it on one folder
 
@@ -21,7 +21,7 @@ You need Node 22 or newer. Pick a small folder of your project:
 npx @monkilabs/sengu init src/basket
 ```
 
-This writes a short spec for you to fill in, one test that fails until you write it, and a list of what the rest of your code uses from that folder. It changes none of your files. Then ask what is missing:
+This writes an empty spec for you to fill in, one test that fails until you write it, and a list of what the rest of your code uses from that folder. It changes none of your files. Then ask what is missing:
 
 ```bash
 npx @monkilabs/sengu
@@ -33,7 +33,7 @@ Rule 2 (requirements and tests)  basket: BAS-2 has no test in acceptance/. Name 
 Rule 9 (who wrote it)  basket: has no unit.json. Run: npx @monkilabs/sengu record
 ```
 
-Once it finds no problems, delete the code and let a fresh AI session build it again from what's left. What comes back wrong shows you what nobody had written down. **[Your first unit, step by step](START.md)** has the prompts for it.
+Once it finds no problems, you try it: in a copy of the project, delete the code and let a fresh AI session build it again from what's left. What comes back wrong shows you what nobody had written down. **[Your first unit, step by step](START.md)** has the prompts for it.
 
 ## What it looks like
 
@@ -72,11 +72,11 @@ Put `npx @monkilabs/` in front of each. `sengu help record` explains one command
 
 **Do I have to convert the whole repository?** No. Sengu looks only at folders that have a `SPEC.md`. Add one when you're about to change a part anyway.
 
-**What do I do when it fails in CI?** Each line names the unit, the file and what to do. Whoever opened the pull request repairs it. What you can't repair yet goes into `manifest.yaml` as an [exception](templates/manifest.yaml), with an owner, a reason and an end date.
+**What do I do when it fails in CI?** Each line names the unit, the file and what to do. Most often somebody changed the code or the spec and didn't run `sengu record` after it. What you can't repair yet goes into `manifest.yaml` as an [exception](templates/manifest.yaml), with an owner, a reason and an end date.
 
-**What should I rebuild first?** Something small that isn't about money or sign-in, and that few other parts use. Later, take what breaks most often. The manifesto has [a formula](MANIFESTO.md#what-gets-rebuilt-first) for many units, but it needs a score that no tool works out yet.
+**What should I rebuild first?** Something small that isn't about money or sign-in, and that few other parts use. Later, take what breaks most often.
 
-**What doesn't it see?** It reads your files and runs none of them, so it knows that a test names a requirement, not that the test is good. It follows imports only in JavaScript and TypeScript.
+**What doesn't it see?** Whether what you wrote is right. It reads your files and runs none of them, so it knows that a test names a requirement, not that the test is good or that it passes. And it follows imports only in JavaScript and TypeScript: in another language it can't tell that a contract is missing.
 
 ## Where it stands
 

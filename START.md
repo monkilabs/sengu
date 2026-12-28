@@ -30,7 +30,7 @@ Then go through the list yourself:
 Say in `contract.md` what goes in and what comes out, for each name that others use:
 
 ```markdown
-- `addItem(basket, item)`, used in `src/shop.js`. Takes a basket and an item with `id` and `price` in cents. Returns a new basket, and never changes the old one.
+- `addItem(basket, item)` of `basket.js`, used in `src/shop.js`. Takes a basket and an item with `id` and `price` in cents. Returns a new basket, and never changes the old one.
 ```
 
 In a typed language, a file such as `contract.ts` with the exported types does the same. If nobody else uses the folder, it needs no contract.
@@ -89,13 +89,15 @@ exceptions:
     until: 2027-03-31
 ```
 
+**After every change in the folder, run `record` again,** even after a small one, and commit `unit.json` with it. Without that, the check says that the unit has changed since its record was written.
+
 You can stop here. You have a folder that somebody could understand without reading its code, and a check that it stays that way.
 
 ## 5. Delete the code, and have it built again
 
 First let another fresh session write three to five more tests from the spec, and keep them outside of the repository. The one that rebuilds the code never sees them.
 
-Then make a copy without its history, so that nobody can look up the old code there, and delete the unit's code in it:
+Commit what you have, because the next step copies only what is committed. Then make a copy without its history, so that nobody can look up the old code there, and delete the unit's code in it:
 
 ```bash
 mkdir ../rebuild
@@ -106,7 +108,7 @@ git add -A
 npx @monkilabs/sengu files basket | git --literal-pathspecs rm -q -f --pathspec-from-file=-
 ```
 
-Start a fresh session in the copy:
+Install the project's packages there too, with `npm ci` for example. Then start a fresh session in the copy:
 
 > src/basket has a spec, a contract and tests, and no code. Write the code, so that all tests in src/basket/acceptance/ pass. Don't change the spec, the contract or the tests. Where they leave something open, choose the simplest thing and tell me at the end what you had to guess.
 
@@ -118,9 +120,11 @@ Run the tests that you kept outside, and compare old and new with the same input
 - **A hole in the spec.** Nobody had written it down. This is what you were looking for: add the requirement and a test.
 - **An accident in the old code** that nobody needs.
 
-Keep the new code only if it isn't worse than the old. If you keep it, say so:
+Keep the new code only if it isn't worse than the old. If you keep it, go back to your project, put it in place of the old, and say who wrote it:
 
 ```bash
+npx @monkilabs/sengu files basket | git --literal-pathspecs rm -q --pathspec-from-file=-
+cp -R ../rebuild/src/basket/. src/basket/
 npx @monkilabs/sengu record --rebuilt --model vendor/model-5 --tool agent@3 basket
 ```
 
@@ -134,4 +138,4 @@ Then [tell us what the spec was missing](https://github.com/monkilabs/sengu/issu
 
 ## What comes next
 
-Take the next folder when you have a reason to change it anyway. From six units on, Sengu wants a list of them (`sengu list --write`) and one rebuild a month. [Adoption](MANIFESTO.md#adoption) describes the way from there to a whole app.
+Take the next folder when you have a reason to change it anyway. [Adoption](MANIFESTO.md#adoption) describes the way from there to a whole app.

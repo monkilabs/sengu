@@ -63,6 +63,7 @@ test('rule 4: code that belongs to no unit, in the folders that the manifest nam
   put('src/lost/helper.ts', 'export {};\n');
   passes();
   const text = readFileSync(join(root, 'manifest.yaml'), 'utf8');
+  put('apps/web/src/readme.md', '');
   put('manifest.yaml', `code: [src, apps/web/src]\n${text}`);
   rejects(/Rule 4 .*src\/lost\/helper\.ts/);
   put('src/lost/SPEC.md', '---\nid: shop.lost\nrisk: low\n---\n\n## Purpose\n\nTo help.\n');
@@ -137,13 +138,13 @@ test('rule 7: an exception that is over excuses nothing, and no exception excuse
 
 test('rule 8: tests from the same session, whatever the risk, unless an exception says so', () => {
   run('record', ...by.slice(0, 4), '--tests-by', 'same session', 'shop.cart');
-  rejects(/Rule 8 .*session that wrote its code/);
+  rejects(/Rule 8 .*shop\.cart: one session wrote the code and its tests.*record --tests-by vendor\/model-7 shop\.cart/);
   manifest(exception(8, day(30)));
   assert.match(passes(), /and 1 under an exception/);
   manifest();
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'low'));
   run('record');
-  rejects(/Rule 8 .*session that wrote its code/);
+  rejects(/Rule 8 .*shop\.cart: one session wrote the code and its tests.*record --tests-by vendor\/model-7 shop\.cart/);
 });
 
 test('rule 8: a critical unit needs tests from another family', () => {
@@ -860,10 +861,10 @@ test('init makes a unit out of code that is there already', () => {
   assert.match(text, /It uses src\/notes\/notes\.js, which belongs to no unit/);
   assert.match(readFileSync(join(root, 'src/export/SPEC.md'), 'utf8'), /^id: export\nrisk: standard .*\nowner: .+\ndepends_on: \[shop\.cart\]/m);
   const contract = readFileSync(join(root, 'src/export/contract.md'), 'utf8');
-  assert.match(contract, /^- `toCsv`, used in `src\/page\.ts`, `src\/server\.js`$/m);
-  assert.match(contract, /^- `toText`, used in `src\/server\.js`$/m);
-  assert.match(contract, /^- The default export, used in `src\/page\.ts`$/m);
-  assert.match(contract, /^- The whole module, used in `src\/page\.ts`$/m);
+  assert.match(contract, /^- `toCsv` of `csv\.js`, used in `src\/page\.ts`, `src\/server\.js`$/m);
+  assert.match(contract, /^- `toText` of `csv\.js`, used in `src\/server\.js`$/m);
+  assert.match(contract, /^- The default export of `csv\.js`, used in `src\/page\.ts`$/m);
+  assert.match(contract, /^- The whole module of `csv\.js`, used in `src\/page\.ts`$/m);
   // The spec that nobody has filled in yet can't pass.
   const { text: said } = run();
   assert.match(said, /Rule 1 .*export: has an open question.*src\/export\/SPEC\.md/);
@@ -930,4 +931,80 @@ test('nothing is set up yet, so it says how to start', () => {
     assert.equal(status, 1);
     assert.match(text, /Start with one folder: .* init src\/basket/);
   }
+});
+
+test('rule 2: a requirement counts however its line is written, and one that nobody could test is named', () => {
+  for (const line of ['- **CART-2** Is empty at first.', '* CART-2 Is empty at first.', '1. CART-2 Is empty at first.', '  - CART-2  Is empty at first.', '| CART-2 | Is empty at first. |', '- `CART-2` Is empty at first.']) {
+    put('src/cart/SPEC.md', spec('shop.cart', 'CART', `${line}\n`));
+    rejects(/Rule 2 .*CART-2 has no test in acceptance/);
+  }
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- When it is empty, it says so.\n  - with a picture\n'));
+  rejects(/Rule 2 .*shop\.cart: has a requirement without an ID: "- When it is empty, it says so\."\. Start it with one/);
+  assert.doesNotMatch(run().text, /with a picture/);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- cart-2  Is empty at first.\n'));
+  rejects(/Rule 2 .*requirement without an ID: "- cart-2/);
+  put('src/cart/acceptance/more.test.ts', "test('CART-2', () => {});\n");
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-2\n'));
+  rejects(/Rule 2 .*CART-2 says nothing/);
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-2  When …, the system …\n'));
+  rejects(/Rule 2 .*CART-2 is still the sentence from the template/);
+  put('src/cart/SPEC.md', `${spec('shop.cart', 'CART', '- CART-2  Is empty at first.\n')}\n## Not covered\n\n- Anything about taxes.\n`);
+  run('record', '--tests-by', 'b/1');
+  passes();
+});
+
+test('rule 4: a unit that others use needs a contract, and one in plain words names what they use', () => {
+  put('src/shop.js', "import { total, add as plus } from './cart/src/cart';\n");
+  passes();
+  rmSync(join(root, 'src/cart/contract.ts'));
+  run('record');
+  rejects(/Rule 4 .*shop\.cart: has no contract, and src\/shop\.js uses total\. Write into src\/cart\/contract\.md/);
+  put('src/cart/contract.md', '- `total` of `src/cart.ts`\n- `adder`\n');
+  run('record');
+  rejects(/Rule 4 .*shop\.cart: doesn't name add in its contract, and src\/shop\.js uses it/);
+  put('src/cart/contract.md', '- `total` of `src/cart.ts`\n- `add(cart, item)`\n');
+  run('record');
+  passes();
+  // Wiring that nobody has to rebuild needs none.
+  rmSync(join(root, 'src/cart/contract.md'));
+  put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'low'));
+  run('record');
+  passes();
+});
+
+test('rule 7: what is mistyped in manifest.yaml is named', () => {
+  const says = (text, pattern) => {
+    put('manifest.yaml', text);
+    rejects(pattern);
+  };
+  says('code: [srcc]\nexceptions: []\n', /Rule 7 .*names the folder srcc under "code", which doesn't exist/);
+  says('exceptions\n  - rule: 9\n', /Rule 7 .*a line that is no setting: "exceptions"/);
+  says('exeptions: []\n', /Rule 7 .*a setting "exeptions"\. Did you mean "exceptions"\?/);
+  says(`exceptions:${exception(99, day(3))}\n`, /Rule 7 .*is for rule 99, and there are 14/);
+  says('last_rebuild: { unit: shop.cart, date: 28.12.2026 }\n', /Rule 7 .*last_rebuild without a day/);
+  says('last_rebuild: { unit: shop.crat, date: 2026-12-28 }\n', /Rule 7 .*Did you mean shop\.cart\?/);
+  put('manifest.yaml', 'last_rebuild: { unit: shop.gone, date: 2026-12-28 }\nour_own_gate: 3\nexceptions:\n- rule: 9\n  owner: jana\n  reason: Later.\n  until: 2099-01-01\n');
+  passes();
+});
+
+test('the record says what is true: an exception, a rebuild, and a folder without code', () => {
+  const file = join(root, 'src/cart/unit.json');
+  manifest(exception(8, day(30)));
+  assert.doesNotMatch(run('record', '--tests-by', 'same session', 'shop.cart').text, /will stop/);
+  // The tests came from the session that wrote the old code, so somebody else wrote the new one.
+  const { text } = run('record', '--rebuilt', '--model', 'a/1', '--tool', 'agent@3', 'shop.cart');
+  assert.match(text, /built by a\/1, tests by vendor\/model-5/);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).acceptance_tests_by, 'vendor/model-5');
+  rmSync(join(root, 'src/cart/src'), { recursive: true });
+  assert.match(run('record').text, /shop\.cart: no code in its folder/);
+  assert.match(passes(), /Without any code in its folder: shop\.cart\./);
+  assert.match(run('record', '--tests-by', 'b/1').text, /To say who checked the tests of a unit, name it: .*record --tests-by b\/1 shop\.cart/);
+  assert.match(run('record', '--correct', '--tests-by', 'me', 'shop.cart').text, /--tests-by me doesn't say who that is/);
+});
+
+test('init takes the test runner from what "npm test" runs, and says when the folder is new', () => {
+  put('package.json', '{ "scripts": { "test": "node --test" }, "devDependencies": { "vitest": "4" } }');
+  assert.match(run('init', 'src/later').text, /src\/later is a new folder, and a unit now/);
+  assert.match(readFileSync(join(root, 'src/later/acceptance/later.test.ts'), 'utf8'), /from 'node:test'/);
+  assert.match(run('src/cart').text, /There is no command "src\/cart"\. To make it a unit: .* init src\/cart/);
 });

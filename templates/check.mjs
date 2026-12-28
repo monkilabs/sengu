@@ -25,7 +25,10 @@ const NOBODY = 'none';
 const RISKS = ['critical', 'standard', 'low'];
 /** Specs that belong to no unit. Their tests can be anywhere. */
 const APP_SPECS = /^docs\/(flows\/.+|quality-targets)\.md$/;
-const ID = /^- ([A-Z][A-Z0-9]*-A?\d+)\b/gm;
+/** A requirement: an ID at the start of a line of a list or a table, also in bold. */
+const ID = /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+|\|[ \t]*)[*_`]*([A-Z][A-Z0-9]*-A?\d+)\b/gm;
+/** Settings that manifest.yaml can have. A project may add others. */
+const SETTINGS = ['manifesto', 'code', 'last_rebuild', 'exceptions', 'language', 'mutation_floor', 'models', 'gates'];
 /** What a rule is about, for somebody who hasn't read the manifesto. */
 const RULES = { 1: 'the spec', 2: 'requirements and tests', 4: 'units', 6: 'the list of units', 7: 'exceptions', 8: 'who tests', 9: 'who wrote it' };
 /** Anywhere but in the template's own sentence about it. */
@@ -177,7 +180,7 @@ function readArguments([first, ...more]) {
   const words = Object.keys(COMMANDS);
   if (!words.includes(command)) {
     const meant = closest(command, words);
-    stop(`There is no command "${command}".${meant ? ` Did you mean "${meant}"?` : ''}`, `All commands: ${self} help`);
+    stop(`There is no command "${command}".${meant ? ` Did you mean "${meant}"?` : existsSync(command) ? ` To make it a unit: ${self} init ${command}` : ''}`, `All commands: ${self} help`);
   }
   const rest = first.startsWith('-') ? [first, ...more] : more;
   if (rest.some(isHelp) || isHelp(first)) {
@@ -200,8 +203,8 @@ function readArguments([first, ...more]) {
       options[word.slice(2)] = value;
     }
   }
-  if (command === 'check' && names.length) stop(`"check" looks at everything, so it takes no names.`);
-  if (command === 'list' && names.length) stop('"list" shows all units, so it takes no names.');
+  if (command === 'check' && names.length) stop(`The check looks at everything, so it takes no names. Run: ${self}`);
+  if (command === 'list' && names.length) stop(`The list shows all units, so it takes no names. Run: ${self} list`);
   return { command, options, names };
 }
 const { command, options, names } = readArguments(process.argv.slice(2));
@@ -237,11 +240,13 @@ function readManifest() {
   const file = join(root, 'manifest.yaml');
   if (!existsSync(file)) return null;
   const blocks = {};
+  const unread = [];
   let name = null;
   for (const line of read(file).split('\n')) {
     if (/^\s*#/.test(line) || !line.trim()) continue;
     const top = /^(\w+):(.*)$/.exec(line);
     if (top) blocks[(name = top[1])] = [top[2]];
+    else if (!/^[\s-]/.test(line)) unread.push(line.trim());
     else if (name) blocks[name].push(line);
   }
   const exceptions = [];
@@ -257,7 +262,8 @@ function readManifest() {
   }
   for (const exception of exceptions) exception.units = exception.units?.match(/[\w./-]+/g);
   const code = (blocks.code ?? []).join(' ').replace(/#.*/, '').match(/[\w./@-]+/g) ?? [];
-  return { exceptions, code, lastRebuild: /\d{4}-\d{2}-\d{2}/.exec((blocks.last_rebuild ?? []).join(' ').replace(/#.*/, ''))?.[0] };
+  const rebuild = (blocks.last_rebuild ?? []).join(' ').replace(/#.*/, '').trim();
+  return { exceptions, code, unread, settings: Object.keys(blocks), rebuild, rebuilt: /\bunit:\s*["']?([\w@.-]+)/.exec(rebuild)?.[1], lastRebuild: /\d{4}-\d{2}-\d{2}/.exec(rebuild)?.[0] };
 }
 
 const pathOf = (file) => relative(root, file).split(sep).join('/');
@@ -394,6 +400,32 @@ function pathFrom(file, from, short) {
   return undefined;
 }
 
+let statements;
+/** Every import in the code that leads to a path: the file it stands in, the names it takes, and the path. */
+function importedPaths() {
+  if (statements) return statements;
+  const short = shortNames();
+  statements = [];
+  const note = (file, what, from, whole) => {
+    const path = pathFrom(file, from, short);
+    if (!path) return;
+    // "{ a, b as c }" and "{ a, b: c }" both take a and b.
+    const names = (/\{([^}]*)\}/.exec(what)?.[1] ?? '').split(',').map((name) => name.trim().replace(/^type\s+/, '').split(/\s+as\s+|\s*:\s*/)[0]).filter(Boolean);
+    const rest = what.replace(/\{[^}]*\}/, '').replace(/[,\s]+$/, '').trim();
+    if (rest) names.push(rest.startsWith('*') ? '*' : whole);
+    statements.push({ file, path, names });
+  };
+  for (const file of files.filter(isScript)) {
+    const text = withoutComments(read(file));
+    for (const [, what, , from] of text.matchAll(/\b(?:import|export)\s+(?:type\s+)?([^'"`;]*?)\s*from\s*(['"])([^'"\n]+)\2/g)) note(file, what, from, 'default');
+    for (const [, what, , from] of text.matchAll(/\b(?:const|let|var)\s+([^=;]+?)\s*=\s*(?:await\s+import|require)\s*\(\s*(['"])([^'"\n]+)\2/g)) note(file, what, from, '*');
+  }
+  return statements;
+}
+
+/** The file that a path means, whatever was left out of its name. */
+const fileAt = (path) => files.find((file) => file === path || file.startsWith(`${path.replace(/\.[cm]?jsx?$/, '')}.`) || file.startsWith(join(path, 'index.')));
+
 /** Which units the code of each unit imports, with a file that does it. Its tests may use others. */
 function importsOf() {
   const short = shortNames();
@@ -440,6 +472,17 @@ function structure() {
   for (const { id, uses } of units) {
     const circle = uses.filter((other) => other !== id && reach.get(other)?.has(id));
     if (circle.length) report(id, `and ${circle.join(', ')} use each other in a circle, so neither can be built without the other. Join them, or move what they share into a unit of its own.`);
+  }
+  for (const { id, dir, folder, risk } of units) {
+    if (risk === 'low') continue;
+    const { offered } = neighbours(dir);
+    if (!offered.size) continue;
+    const contracts = files.filter((file) => isContract(file, dir));
+    const [[first, { users }]] = offered;
+    if (!contracts.length) report(id, `has no contract, and ${[...users][0]} uses ${first === '*' || first === 'default' ? 'it' : first}. Write into ${folder}/contract.md what others use, and what goes in and comes out.`);
+    // In a typed language the contract may hold only the types, so it isn't asked for every name.
+    else if (contracts.every((file) => file.endsWith('.md')))
+      for (const [name, { users }] of offered) if (/\w/.test(name) && name !== 'default' && !contracts.some((file) => new RegExp(`(^|[^\\w$])${name.replaceAll('$', '\\$')}($|[^\\w$])`).test(read(file)))) report(id, `doesn't name ${name} in its contract, and ${[...users][0]} uses it.`);
   }
   for (const [{ id, uses }, used] of importsOf())
     for (const [other, file] of used) if (!uses.includes(other.id)) report(id, `uses ${other.id} in ${file}, and its spec doesn't name it under depends_on.`);
@@ -519,7 +562,7 @@ function list() {
 }
 
 function filesToDelete() {
-  if (names.length !== 1) stop(`Which unit? For example: ${self} files ${units[0]?.id ?? 'shop.basket'}`);
+  if (names.length !== 1) stop(`${names.length ? 'One unit at a time' : 'Which unit'}${names.length ? '.' : '?'} For example: ${self} files ${units[0]?.id ?? 'shop.basket'}`);
   for (const file of unitCalled(names[0]).code) console.log(pathOf(file));
 }
 
@@ -552,37 +595,31 @@ function prefixFor(id) {
 
 /** What others import from a folder, with who does it, and what it imports itself: units, and files that belong to none. */
 function neighbours(dir) {
-  const short = shortNames();
   const isInside = (path) => `${path}${sep}`.startsWith(dir);
   const offered = new Map();
   const needed = new Set();
-  const note = (file, what, from, whole) => {
-    const path = pathFrom(file, from, short);
-    if (!path || isInside(path) === isInside(file)) return;
-    if (isInside(file)) {
-      needed.add(path);
-      return;
-    }
-    // "{ a, b as c }" and "{ a, b: c }" both take a and b.
-    const found = (/\{([^}]*)\}/.exec(what)?.[1] ?? '').split(',').map((name) => name.trim().replace(/^type\s+/, '').split(/\s+as\s+|\s*:\s*/)[0]);
-    const rest = what.replace(/\{[^}]*\}/, '').replace(/[,\s]+$/, '').trim();
-    if (rest) found.push(rest.startsWith('*') ? '*' : whole);
-    for (const name of found.filter(Boolean)) offered.set(name, new Set(offered.get(name)).add(pathOf(file)));
-  };
-  for (const file of files.filter(isScript)) {
-    const text = withoutComments(read(file));
-    for (const [, what, , from] of text.matchAll(/\b(?:import|export)\s+(?:type\s+)?([^'"`;]*?)\s*from\s*(['"])([^'"\n]+)\2/g)) note(file, what, from, 'default');
-    for (const [, what, , from] of text.matchAll(/\b(?:const|let|var)\s+([^=;]+?)\s*=\s*(?:await\s+import|require)\s*\(\s*(['"])([^'"\n]+)\2/g)) note(file, what, from, '*');
+  for (const { file, path, names: taken } of importedPaths()) {
+    if (isInside(path) === isInside(file)) continue;
+    if (isInside(file)) needed.add(path);
+    else
+      for (const name of taken) {
+        const one = offered.get(name) ?? { from: new Set(), users: new Set() };
+        const at = fileAt(path);
+        if (at) one.from.add(at.slice(dir.length).split(sep).join('/'));
+        offered.set(name, { ...one, users: one.users.add(pathOf(file)) });
+      }
   }
-  /** The file that is meant, whatever was left out of its name. */
-  const real = (path) => files.find((file) => file === path || file.startsWith(`${path.replace(/\.[cm]?jsx?$/, '')}.`) || file.startsWith(join(path, 'index.')));
   const paths = [...needed];
   return {
     offered,
     uses: [...new Set(paths.map((path) => unitOf(path)?.id).filter(Boolean))].sort(),
-    loose: [...new Set(paths.filter((path) => !unitOf(path)).map(real).filter(Boolean).map(pathOf))].sort(),
+    loose: [...new Set(paths.filter((path) => !unitOf(path)).map(fileAt).filter(Boolean).map(pathOf))].sort(),
   };
 }
+
+const nameOf = (name) => ({ default: 'The default export', '*': 'The whole module' })[name] ?? `\`${name}\``;
+
+const isContract = (file, dir) => file.startsWith(dir) && /^contract(\.|[\\/])/.test(file.slice(dir.length));
 
 /** A test that fails, in the language of the folder and with the tool that the project has. */
 function firstTest(dir, id, requirement) {
@@ -600,24 +637,27 @@ function firstTest(dir, id, requirement) {
     if (existsSync(join(at, 'package.json'))) {
       try {
         const one = JSON.parse(read(join(at, 'package.json')));
-        config = { type: config.type ?? one.type ?? 'commonjs', tools: { ...one.dependencies, ...one.devDependencies, ...config.tools } };
+        config = { type: config.type ?? one.type ?? 'commonjs', script: config.script ?? one.scripts?.test, tools: { ...one.dependencies, ...one.devDependencies, ...config.tools } };
       } catch {}
     }
     if (at === root || at === dirname(at)) break;
   }
-  const { type, tools = {} } = config;
+  const { type, tools = {}, script = '' } = config;
+  // What "npm test" runs counts before what is only installed.
+  const runner = /\bvitest\b/.test(script) ? 'vitest' : /\bjest\b/.test(script) ? 'jest' : /--test\b/.test(script) ? 'node' : tools.vitest ? 'vitest' : tools.jest || tools['@jest/globals'] ? 'jest' : 'node';
   const ending = typed >= plain ? 'ts' : 'js';
-  const first = tools.vitest ? "import { test } from 'vitest';\n\n" : tools.jest || tools['@jest/globals'] ? '' : ending === 'ts' || type === 'module' ? "import { test } from 'node:test';\n\n" : "const { test } = require('node:test');\n\n";
+  const first = runner === 'vitest' ? "import { test } from 'vitest';\n\n" : runner === 'jest' ? '' : ending === 'ts' || type === 'module' ? "import { test } from 'node:test';\n\n" : "const { test } = require('node:test');\n\n";
   return [`acceptance/${name}.test.${ending}`, `// ${by}\n${first}test('${requirement} …', () => {\n  throw new Error('Not written yet');\n});\n`];
 }
 
 function init() {
-  if (names.length !== 1) stop(`Which folder? For example: ${self} init src/basket`);
+  if (names.length !== 1) stop(`${names.length ? 'One folder at a time.' : 'Which folder?'} For example: ${self} init ${names[0] ?? 'src/basket'}`);
   const at = resolve(names[0]);
   const folder = pathOf(at);
-  if (folder.startsWith('..') || resolve(root, folder) !== at) stop(`${names[0]} is outside of this project (${root}).`);
+  if (folder.startsWith('..') || resolve(root, folder) !== at) stop(`${names[0]} is outside of this project. Name a folder inside ${root}.`);
   if (existsSync(at) && !statSync(at).isDirectory()) stop(`${names[0]} is a file, and a unit is a folder. Move the file into one first, such as ${names[0].replace(/\.[^./\\]+$/, '')}/.`);
   if (existsSync(join(at, 'SPEC.md'))) stop(`${names[0]} is a unit already. What it still needs: ${self}`);
+  const isNew = !existsSync(at);
   const dir = at + sep;
   const inFolder = (name) => (folder ? `${folder}/${name}` : name);
   const id = idFor(folder);
@@ -651,13 +691,13 @@ only this file and the contract.
 
 <!-- More sections, such as limits and stored data: ${HOME}/blob/main/templates/unit/SPEC.md -->
 `, 'what it must do, for you to fill in', made);
-  if (offered.size && !existsSync(join(at, 'contract.ts')) && !existsSync(join(at, 'contract.js'))) {
-    const nameOf = (name) => ({ default: 'The default export', '*': 'The whole module' })[name] ?? `\`${name}\``;
+  if (offered.size && !files.some((file) => isContract(file, dir))) {
+    const quoted = (some) => [...some].map((one) => `\`${one}\``).join(', ');
     start(inFolder('contract.md'), `# What others use from this unit
 
 A rebuild keeps these names. Say for each one what goes in and what comes out.
 
-${[...offered].map(([name, users]) => `- ${nameOf(name)}, used in ${[...users].map((user) => `\`${user}\``).join(', ')}`).join('\n')}
+${[...offered].map(([name, { from, users }]) => `- ${nameOf(name)}${from.size ? ` of ${quoted(from)}` : ''}, used in ${quoted(users)}`).join('\n')}
 `, 'what others use from it, found in the imports', made);
   }
   const test = firstTest(dir, id, first);
@@ -669,7 +709,7 @@ last_rebuild: null   # { unit: ${id}, date: 2027-01-31, passed: true }
 exceptions: []       # rules you don't follow yet, each with an owner, a reason and an end date
 `, "your project's settings", made);
   const width = Math.max(...made.map(([path]) => path.length));
-  console.log(`${names[0]} is a unit now, called ${id}.\n`);
+  console.log(`${names[0]} is ${isNew ? 'a new folder, and ' : ''}a unit now, called ${id}.\n`);
   for (const [path, about] of made) console.log(`  ${path.padEnd(width)}   ${about}`);
   if (loose.length) console.log(`\nIt uses ${loose.join(', ')}, which ${loose.length === 1 ? 'belongs' : 'belong'} to no unit. Say in the spec what it needs from there, because whoever\nrebuilds it won't see the old code.`);
   console.log(`\nNext: fill in ${inFolder('SPEC.md')}${test ? '' : `, test each requirement in ${inFolder('acceptance/')}`}, and run ${self}. It says what is still missing.`);
@@ -690,8 +730,11 @@ function record() {
   for (const word of ['rebuilt', 'correct']) if (options[word] && !named.length) stop(`Name the units that ${word === 'rebuilt' ? 'were rebuilt' : 'you want to correct'}, after the options.`);
   if (options.rebuilt && options.correct) stop('Take --rebuilt when the code is new, and --correct when the record was wrong. Not both.');
   if (options.date && !/^\d{4}-\d{2}-\d{2}$/.test(options.date)) stop('--date needs a day such as 2026-12-26.');
+  for (const word of ['model', 'tests-by', 'reviewed-by'])
+    if (options[word] && !/[/-]/.test(options[word]) && !['unknown', SAME].includes(options[word])) stop(`--${word} ${options[word]} doesn't say who that is. Write a model as maker/model, such as vendor/model-5, and a person as person/jana.`);
   // A person needs no tool, and nobody knows the one of an unknown author.
   if (options.model && !options.tool) options.tool = options.model === 'unknown' ? 'unknown' : options.model.startsWith('person/') ? 'none' : undefined;
+  const last = (unit) => (unit.record?.changed ?? unit.record?.built)?.model;
   const chosen = units.filter((unit) => (named.length ? named.includes(unit.id) : changesOf(unit).length > 0));
   // What a record from an older version of this script doesn't know counts as unchanged.
   const same = (unit, part) => (unit.record !== null && unit.record[part] === undefined && ['tests', 'rest'].includes(part)) || unit.record?.[part] === unit.hashes[part];
@@ -700,7 +743,9 @@ function record() {
   const isNew = (unit) => unit.coded && (options.rebuilt || !unit.record?.built?.model);
   // Who changed anything else didn't write the code.
   const isWritten = (unit) => isNew(unit) || (unit.coded && !options.correct && !same(unit, 'code'));
-  const testers = (unit) => (unit.risk === 'low' && !unit.tested ? NOBODY : (options['tests-by'] ?? (same(unit, 'tests') ? unit.record?.acceptance_tests_by : undefined)));
+  // The session that wrote the old code and its tests is another one than the session that has written it anew.
+  const earlier = (unit) => (options.rebuilt && unit.record?.acceptance_tests_by === SAME ? last(unit) : unit.record?.acceptance_tests_by);
+  const testers = (unit) => (unit.risk === 'low' && !unit.tested ? NOBODY : (options['tests-by'] ?? (same(unit, 'tests') ? earlier(unit) : undefined)));
   const listOf = (some) => some.map((unit) => unit.id).join(', ');
   const written = chosen.filter(isWritten);
   const untested = chosen.filter((unit) => !testers(unit));
@@ -713,11 +758,10 @@ function record() {
     stop(`Say ${missing.join(', and ')}. For example:`, `  ${self} record ${example}`, 'A person is person/jana, and an author that nobody knows is unknown.');
   }
   // Without this, a wrong name would stay as the builder, and the right one would look like a later change.
-  const last = (unit) => (unit.record?.changed ?? unit.record?.built)?.model;
   const wrong = chosen.filter((unit) => !isWritten(unit) && !options.correct && options.model && named.length && last(unit) && last(unit) !== options.model);
   if (wrong.length) stop(`The code of ${listOf(wrong)} hasn't changed since ${last(wrong[0])} was written down. If that's wrong, add --correct. If the code was written anew, add --rebuilt.`);
   if (!chosen.length) {
-    console.log(`Nothing has changed since the last record, so nothing was written.${options.model || options['tests-by'] ? ` To correct one: ${self} record --correct … ${units[0].id}` : ''}`);
+    console.log(`Nothing has changed since the last record, so nothing was written.${options.model ? ` To correct one: ${self} record --correct --model ${options.model} ${units[0].id}` : options['tests-by'] ? ` To say who checked the tests of a unit, name it: ${self} record --tests-by ${options['tests-by']} ${units[0].id}` : ''}`);
     return;
   }
   for (const unit of chosen) {
@@ -735,11 +779,18 @@ function record() {
       reviewed_by: options['reviewed-by'] ?? (isSame(unit) && !isWritten(unit) ? old.reviewed_by : 'reviewed_by' in old ? null : undefined),
     };
     writeFileSync(unit.file, `${JSON.stringify(next, null, 2)}\n`);
-    const author = isNew(unit) ? `built by ${who.model}` : isWritten(unit) ? `changed by ${who.model}` : right ? `corrected, ${old.changed ? 'changed' : 'built'} by ${right.model}` : 'the same code, so its authors stay';
+    const author = isNew(unit) ? `built by ${who.model}` : isWritten(unit) ? `changed by ${who.model}` : right ? `corrected, ${old.changed ? 'changed' : 'built'} by ${right.model}` : unit.coded ? 'the same code, so its authors stay' : 'no code in its folder';
     console.log(`${unit.id}: ${author}${next.acceptance_tests_by && next.acceptance_tests_by !== NOBODY ? `, tests by ${next.acceptance_tests_by}` : ''}`);
   }
-  const alone = chosen.filter((unit) => testers(unit) === SAME);
-  if (alone.length) console.log(`\nThe check will stop at ${listOf(alone)}, because one session wrote both the code and its tests (rule 8). Let another session check all the tests and record it with --tests-by, or add an exception for rule 8 to manifest.yaml.`);
+  const alone = chosen.filter((unit) => testers(unit) === SAME && !isExcused(readManifest(), { rule: 8, where: unit.id }));
+  if (alone.length) console.log(`\nThe check will stop at ${listOf(alone)}: ${sameAdvice(alone[0].id)}`);
+}
+
+const sameAdvice = (id) => `one session wrote the code and its tests. Let another one check all the tests, and run: ${self} record --tests-by vendor/model-7 ${id}. Or add an exception for rule 8 to manifest.yaml.`;
+
+/** Whether an exception that still runs covers a problem. None covers the exceptions themselves. */
+function isExcused(manifest, { rule, where }) {
+  return (manifest?.exceptions ?? []).some((entry) => entry.until >= today && String(entry.rule) !== '7' && String(entry.rule) === String(rule) && (!entry.units || entry.units.includes(where)));
 }
 
 /** One problem as one line: the rule, the place and what to do. */
@@ -755,6 +806,21 @@ function testedIn(file) {
     .replace(/(['"`])(?:\\.|(?!\1).)*\1(\s*,\s*\{[^{}]*\b(?:skip|todo)\s*:\s*(?:true|['"`]))/g, '$2');
 }
 
+/** Lines of a spec that somebody took for a requirement, and nobody could test. */
+function unreadable(spec) {
+  const found = [];
+  const short = (text) => (text.length > 50 ? `${text.slice(0, 47)}…` : text);
+  for (const [, body] of spec.matchAll(/^## (?:Requirements|Always true)[ \t]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm))
+    for (const [line] of body.replace(/<!--[\s\S]*?-->/g, '').matchAll(/^(?:[-*+]|\d+[.)])[ \t]+.*$/gm))
+      if (!new RegExp(ID.source).test(line)) found.push(`has a requirement without an ID: "${short(line)}". Start it with one, such as "- ABC-1  When …".`);
+  for (const [line, id] of spec.matchAll(new RegExp(`${ID.source}.*$`, 'gm'))) {
+    const text = line.slice(line.indexOf(id) + id.length).replace(/[*_`|:]/g, '').trim();
+    if (!text) found.push(`${id} says nothing. Write what happens, and when.`);
+    else if (/^When …, (it|the system) …$/.test(text)) found.push(`${id} is still the sentence from the template. Write what happens, and when.`);
+  }
+  return found;
+}
+
 function check(withRecords) {
   const problems = [];
   const report = (rule, where, text) => problems.push({ rule, where, text });
@@ -762,12 +828,26 @@ function check(withRecords) {
   if (!units.length && !manifest) stop('Nothing is set up here yet, so nothing was checked.', `Start with one folder: ${self} init src/basket`);
   if (!manifest) report(7, 'manifest.yaml', `is missing. "${self} init" writes one with your next unit, or copy ${HOME}/blob/main/templates/manifest.yaml`);
 
+  for (const line of manifest?.unread ?? []) report(7, 'manifest.yaml', `has a line that is no setting: "${line}". A setting has a colon, such as "exceptions: []".`);
+  for (const setting of manifest?.settings ?? []) {
+    const meant = SETTINGS.includes(setting) ? undefined : closest(setting, SETTINGS);
+    if (meant) report(7, 'manifest.yaml', `has a setting "${setting}". Did you mean "${meant}"?`);
+  }
+  for (const folder of manifest?.code ?? []) if (!existsSync(join(root, folder))) report(7, 'manifest.yaml', `names the folder ${folder} under "code", which doesn't exist.`);
+  if (manifest?.rebuild && !/^(null|~)?$/.test(manifest.rebuild)) {
+    if (!manifest.lastRebuild) report(7, 'manifest.yaml', 'has a last_rebuild without a day such as 2027-01-31.');
+    // A unit that has gone since was rebuilt all the same.
+    const meant = units.some((unit) => unit.id === manifest.rebuilt) ? undefined : closest(manifest.rebuilt ?? '', units.map((unit) => unit.id));
+    if (meant) report(7, 'manifest.yaml', `says that ${manifest.rebuilt} was rebuilt last, and no unit is called that. Did you mean ${meant}?`);
+  }
+
   for (const [index, exception] of (manifest?.exceptions ?? []).entries()) {
     const missing = ['owner', 'reason', 'until'].filter((name) => !exception[name]);
     if (!exception.rule && !exception.gate) missing.unshift('rule or gate');
     const where = `manifest.yaml, exception ${index + 1}`;
     if (missing.length) report(7, where, `has no ${missing.join(', ')}.`);
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(exception.until)) report(7, where, 'needs an end date such as 2027-03-31.');
+    else if (exception.rule && !(Number(exception.rule) >= 1 && Number(exception.rule) <= 14)) report(7, where, `is for rule ${exception.rule}, and there are 14.`);
     else if (exception.units?.some((name) => !units.some((unit) => unit.id === name) && !existsSync(join(root, name))))
       report(7, where, `names ${exception.units.filter((name) => !units.some((unit) => unit.id === name) && !existsSync(join(root, name))).join(', ')}, which doesn't exist. Take it off the list.`);
     else if (exception.until < today) report(7, where, `ended on ${exception.until}. ${exception.rule ? `Follow rule ${exception.rule}` : `Build the gate "${exception.gate}"`}, or agree on a new date.`);
@@ -813,6 +893,7 @@ function check(withRecords) {
       // A rebuild deletes the tests beside the code, so they don't count.
       if (!cited.get(id)?.some((file) => file.startsWith(join(unit.dir, 'acceptance') + sep))) report(2, unit.id, `${id} has no test in acceptance/. Name it in the title of one.${hint(id)}`);
     }
+    for (const text of unreadable(unit.spec)) report(2, unit.id, text);
     if (!unit.ids.length && !unit.shared && unit.risk !== 'low') report(2, unit.id, 'has no requirement with an ID. Only a low-risk unit can do without.');
     if (!RISKS.includes(unit.risk)) report(4, unit.id, `needs a risk in its SPEC.md: ${RISKS.join(', ')}.`);
     asks(unit.id, unit.spec, pathOf(join(unit.dir, 'SPEC.md')));
@@ -827,7 +908,7 @@ function check(withRecords) {
     else if (changed.length) report(9, unit.id, `has changed since its record was written (${changed.join(', ')}). Run: ${self} record`);
 
     const tester = record?.acceptance_tests_by;
-    if (tester === SAME) report(8, unit.id, 'was tested by the session that wrote its code. Let another one check all the tests, or add an exception for rule 8 to manifest.yaml.');
+    if (tester === SAME) report(8, unit.id, sameAdvice(unit.id));
     // Whoever built it and whoever changed it last both wrote its code.
     const writers = [record?.built?.model, record?.changed?.model].filter(Boolean);
     if (unit.risk === 'critical' && writers.length) {
@@ -844,14 +925,15 @@ function check(withRecords) {
   if (manifest && age > DRILL_DAYS && units.length > FEW_UNITS)
     report(4, 'manifest.yaml', `${manifest.lastRebuild ? `The last rebuild was ${age} days ago` : `There are ${units.length} units and none was ever rebuilt`}. Delete one unit's code and rebuild it.`);
 
-  const running = (manifest?.exceptions ?? []).filter((entry) => entry.until >= today && String(entry.rule) !== '7');
-  const open = problems.filter(({ rule, where }) => !running.some((entry) => String(entry.rule) === String(rule) && (!entry.units || entry.units.includes(where))));
+  const open = problems.filter((problem) => !isExcused(manifest, problem));
   for (const problem of open) console.log(lineOf(problem));
   if (open.length) console.log(`\nWhat the rules say: ${HOME}/blob/main/MANIFESTO.md#the-rules`);
   const waived = problems.length - open.length;
   console.log(`Units: ${units.length}. Requirements: ${known.size}. Problems: ${open.length}${waived ? `, and ${waived} under an exception` : ''}.`);
   if (!withRecords) console.log('Rules 8 and 9 were left out: the job that writes the records after the merge has to check them.');
   if (manifest && !manifest.code.length && units.length > FEW_UNITS) console.log('To find files that belong to no unit, name your code folders under "code" in manifest.yaml.');
+  const empty = units.filter((unit) => !unit.coded && !unit.shared);
+  if (empty.length) console.log(`Without any code in ${empty.length === 1 ? 'its folder' : 'their folders'}: ${empty.map((unit) => unit.id).join(', ')}.`);
   if (!units.length) console.error(`There is no SPEC.md yet, so nothing was checked. Start with one folder: ${self} init src/basket`);
   process.exit(open.length || !units.length ? 1 : 0);
 }
