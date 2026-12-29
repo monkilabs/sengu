@@ -34,7 +34,7 @@ From the first command to the new code in its place it took about 45 minutes. Th
 
 **The first code we chose did nothing.** It ranked search results, and had clear rules and nice numbers. Then we followed its result: the next function always sorted the list again. Nobody had ever seen that order. A spec would have been careful work about nothing.
 
-**Making the list found bugs.** Two quick clicks asked for the position twice. A second "no" was read as a time-out. "Enable Location" stayed on the button after the visitor had enabled it. In 344 lines that had worked well enough for a year, six things needed a repair.
+**Making the list found bugs.** Two quick clicks asked for the position twice. A "no" to the second request was read as a time-out. "Enable Location" stayed on the button after the visitor had enabled it. In 344 lines that had worked well enough for a year, six things needed a repair.
 
 **The test writers were the best readers of the spec again.** We asked them for every sentence where they had to guess. One question was what the button does inside a form. It stands in one, and the spec didn't say that it mustn't send it.
 
@@ -58,14 +58,14 @@ From the first command to the new code in its place it took about 45 minutes. Th
 
 ## The copy still had the old code
 
-We deleted the code before Git saw the copy, as the guide says. Then we searched the copy for a few names out of the old code, and found a draft of it in an old plan under `docs/`. The new session would have been allowed to read it.
+We deleted the code before Git saw the copy, as the guide says. Then we searched the copy for a few names out of the old code, and found a draft of it in an old plan under `docs/`. Only the prompt would have kept the new session from reading it.
 
 ## What the guide says now
 
 | Step | What was missing |
 | --- | --- |
 | 1 | Check that somebody sees what the code does. One file among many gets a folder of its own first. The ID can be longer than the folder's name |
-| 2 | What to do with a bug that needs a decision. Pictures belong into `acceptance/`, in every size and state. What the folder needs from others belongs into the contract |
+| 2 | What to do with a bug that needs a decision. Pictures belong in `acceptance/`, in every size and state. What the folder needs from others belongs in the contract |
 | 3 | Ask the test writer where it had to guess. Try the tests on planted mistakes |
 | 4 | Whose name and date to record after a repair. How an exception can hide everything |
 | 5 | Search the copy for the old code. Keep the original out of reach |
