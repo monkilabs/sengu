@@ -88,7 +88,7 @@ Coloque `npx @monkilabs/` na frente de cada um. `sengu help record` explica um c
 
 ## Em que pé está
 
-É um rascunho. Reconstruímos três unidades de um projeto pequeno, e [as histórias](../SCENARIOS.md) contam o que deu errado. Nossas unidades eram novas, então nós mesmos ainda não extraímos uma especificação a partir de código antigo. [O que mais não testamos](../MANIFESTO.md#the-evidence-is-young).
+É um rascunho. Reconstruímos três unidades de um projeto pequeno e [um botão de código antigo](../reports/2026-12-a-button-from-old-code.md), que antes não tinha especificação. [As histórias](../SCENARIOS.md) contam o que deu errado. [O que ainda não testamos](../MANIFESTO.md#the-evidence-is-young).
 
 Se você experimentar, [conte para a gente como foi](https://github.com/monkilabs/sengu/issues/new/choose). Uma reconstrução que falhou é o que mais ajuda.
 

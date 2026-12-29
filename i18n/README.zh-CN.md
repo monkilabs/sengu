@@ -88,7 +88,7 @@ src/basket/
 
 ## 目前的进展
 
-这还是一份草案。我们重建过一个小项目里的三个单元，[这些经历](../SCENARIOS.md)讲述了哪里出了问题。我们的单元都是新写的，所以我们自己还没有从旧代码中整理出过规格。[我们还没有尝试过的其他事情](../MANIFESTO.md#the-evidence-is-young)。
+这还是一份草案。我们重建过一个小项目里的三个单元，还重建过[一个来自旧代码的按钮](../reports/2026-12-a-button-from-old-code.md)，它原本没有规格。[这些经历](../SCENARIOS.md)讲述了哪里出了问题。[我们还没有尝试过的事情](../MANIFESTO.md#the-evidence-is-young)。
 
 如果你试用了，[请告诉我们结果如何](https://github.com/monkilabs/sengu/issues/new/choose)。失败的重建对我们帮助最大。
 

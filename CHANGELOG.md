@@ -2,6 +2,17 @@
 
 Rules keep their numbers, so an exception still points at the right one.
 
+## After 0.7, December 2026
+
+Only the texts have changed, so there is nothing to install.
+
+| Change | Because |
+| --- | --- |
+| [Your first unit](START.md) is corrected in every step | We followed it with [a button from old code](reports/2026-12-a-button-from-old-code.md), from the first step to the last |
+| A unit with a look keeps pictures of every size and state | All tests passed, and the look came back wrong in three places |
+| Old code moves into the unit's folder before its spec is written, and only if somebody sees its result | The guide and the manifesto said different things. And the first code that we chose had no effect |
+| A difference between old and new can also be a mistake in a test | One test asked for the way in which the old code did it |
+
 ## 0.7, December 2026
 
 Easier to start with. A reader who had never seen Sengu tried it on a small project, and this version answers what stopped them. The rules are the same. To move from 0.6, write `"0.7"` into `manifest.yaml`, and say `sengu list --write` where a script says `sengu list`. Units that other code imports from may need a contract now.

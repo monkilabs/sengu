@@ -84,7 +84,7 @@ Put `npx @monkilabs/` in front of each. `sengu help record` explains one command
 
 ## Where it stands
 
-It's a draft. We have rebuilt three units of a small project, and [the stories](SCENARIOS.md) say what went wrong. Our units were new, so we haven't yet got a spec out of old code ourselves. [What else we haven't tried](MANIFESTO.md#the-evidence-is-young).
+It's a draft. We have rebuilt three units of a small project, and [a button from old code](reports/2026-12-a-button-from-old-code.md) that had no spec before. [The stories](SCENARIOS.md) say what went wrong. [What we haven't tried](MANIFESTO.md#the-evidence-is-young).
 
 If you try it, [tell us how it went](https://github.com/monkilabs/sengu/issues/new/choose). A failed rebuild helps most.
 

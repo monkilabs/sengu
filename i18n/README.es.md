@@ -88,7 +88,7 @@ Pon `npx @monkilabs/` delante de cada uno. `sengu help record` explica un comand
 
 ## En qué punto está
 
-Es un borrador. Hemos reconstruido tres unidades de un proyecto pequeño, y [las historias](../SCENARIOS.md) cuentan qué salió mal. Nuestras unidades eran nuevas, así que nosotros mismos todavía no hemos sacado una especificación a partir de código antiguo. [Qué más no hemos probado](../MANIFESTO.md#the-evidence-is-young).
+Es un borrador. Hemos reconstruido tres unidades de un proyecto pequeño y [un botón de código antiguo](../reports/2026-12-a-button-from-old-code.md) que antes no tenía especificación. [Las historias](../SCENARIOS.md) cuentan qué salió mal. [Qué no hemos probado todavía](../MANIFESTO.md#the-evidence-is-young).
 
 Si lo pruebas, [cuéntanos cómo te fue](https://github.com/monkilabs/sengu/issues/new/choose). Una reconstrucción fallida es lo que más ayuda.
 

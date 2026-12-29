@@ -95,7 +95,7 @@ test('the first unit goes step by step as START.md says, up to the copy without 
     // What was missing is in the spec by now, and the copy still has the old one.
     writeFileSync(spec, readFileSync(spec, 'utf8').replace(/^(- BAS-1.*)$/m, '$1\n- BAS-2  The old basket stays as it is.'));
     put('src/basket/acceptance/two.test.js', "test('BAS-2 the old one stays', () => {});\n");
-    const rebuilt = sh(all.find((text) => text.includes('record --rebuilt')).replace('record --rebuilt', 'record --rebuilt --tests-by b/1'));
+    const rebuilt = sh(all.find((text) => text.includes('record --rebuilt')));
     assert.equal(rebuilt.status, 0, rebuilt.text);
     assert.match(readFileSync(join(dir, 'src/basket/basket.js'), 'utf8'), /concat/);
     assert.equal(existsSync(join(dir, 'src/basket/helper.js')), true);
