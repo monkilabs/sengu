@@ -88,7 +88,7 @@ Stell jedem `npx @monkilabs/` voran. `sengu help record` erklärt einen Befehl u
 
 ## Stand der Dinge
 
-Es ist ein Entwurf. Wir haben drei Einheiten eines kleinen Projekts neu gebaut, und [die Geschichten dazu](../SCENARIOS.md) erzählen, was schiefging. Unsere Einheiten waren neu, deshalb haben wir selbst noch keine Spezifikation aus altem Code gewonnen. [Was wir sonst noch nicht ausprobiert haben](../MANIFESTO.md#the-evidence-is-young).
+Es ist ein Entwurf. Wir haben drei Einheiten eines kleinen Projekts neu gebaut, und dazu [einen Button aus altem Code](../reports/2026-12-a-button-from-old-code.md), der vorher keine Spezifikation hatte. [Die Geschichten dazu](../SCENARIOS.md) erzählen, was schiefging. [Was wir noch nicht ausprobiert haben](../MANIFESTO.md#the-evidence-is-young).
 
 Wenn du es ausprobierst, [erzähl uns, wie es lief](https://github.com/monkilabs/sengu/issues/new/choose). Ein misslungener Neubau hilft am meisten.
 

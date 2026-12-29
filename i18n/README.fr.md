@@ -88,7 +88,7 @@ Mettez `npx @monkilabs/` devant chacune. `sengu help record` explique une comman
 
 ## Où en est le projet
 
-C'est une ébauche. Nous avons reconstruit trois unités d'un petit projet, et [les récits](../SCENARIOS.md) disent ce qui a mal tourné. Nos unités étaient neuves : nous n'avons donc pas encore tiré nous-mêmes une spec d'un code ancien. [Ce que nous n'avons pas essayé non plus](../MANIFESTO.md#the-evidence-is-young).
+C'est une ébauche. Nous avons reconstruit trois unités d'un petit projet, et [un bouton issu d'un code ancien](../reports/2026-12-a-button-from-old-code.md), qui n'avait pas de spec auparavant. [Les récits](../SCENARIOS.md) disent ce qui a mal tourné. [Ce que nous n'avons pas encore essayé](../MANIFESTO.md#the-evidence-is-young).
 
 Si vous l'essayez, [dites-nous comment cela s'est passé](https://github.com/monkilabs/sengu/issues/new/choose). Une reconstruction ratée est ce qui nous aide le plus.
 

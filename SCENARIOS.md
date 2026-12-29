@@ -6,6 +6,7 @@ What happened when a project followed [the manifesto](MANIFESTO.md). Each story 
 | --- | --- |
 | Can all tests pass and the product still be wrong? | [Everything was green, and the answer was no](#everything-was-green-and-the-answer-was-no), [840 tests and a missing picture](#840-tests-and-a-missing-picture), [Online, and nowhere to be found](#online-and-nowhere-to-be-found) |
 | Does deleting and rebuilding work? | [The rebuild worked and lost everybody's progress](#the-rebuild-worked-and-lost-everybodys-progress), [The hint that nobody had specified](#the-hint-that-nobody-had-specified) |
+| Does it work with old code that has no spec? | [Rules for a list that nobody saw](#rules-for-a-list-that-nobody-saw), [73 tests passed, and the button was too short](#73-tests-passed-and-the-button-was-too-short) |
 | Do specs outlive the code? | [A new look, and the specs didn't notice](#a-new-look-and-the-specs-didnt-notice) |
 | Do rules hold by themselves? | [Blank records, twice](#blank-records-twice), [The empty list](#the-empty-list), [The wrong neighbours](#the-wrong-neighbours) |
 | Does it matter who writes the tests? | [Who wrote the tests](#who-wrote-the-tests) |
@@ -15,7 +16,7 @@ What happened when a project followed [the manifesto](MANIFESTO.md). Each story 
 
 Three websites about science, for curious adults, in two languages: 27 chapters with 3D pictures, each with a minigame at the end. 37 units and 320 requirements. One model wrote everything in less than a week, and one person asked, looked and said yes or no. There are no accounts and there is no database, so these stories say nothing about the hardest kind of app.
 
-[One story](#one-spec-three-apps) comes from three other apps.
+[One story](#one-spec-three-apps) comes from three other apps, and [two](#rules-for-a-list-that-nobody-saw) come from old code in a website of its own.
 
 ## A person sees what tests don't
 
@@ -84,6 +85,22 @@ We deleted the code of three units. Fresh sessions wrote it again from the specs
 One minigame's requirement said that a wrong answer gets a hint. It didn't say which. Mutation testing gave that unit the lowest score of all, 43%: of the 27 deliberate mistakes that no test noticed, 25 only changed the hint. When the unit was rebuilt later that day, two of 20 answers got another hint.
 
 **What we took from it:** when the tests come from the spec, a low score points at a hole in the spec, before a rebuild falls into it. [Report](reports/2026-12-three-rebuilds.md#what-the-specs-had-left-out)
+
+### Rules for a list that nobody saw
+
+*[Getting a spec out of existing code](MANIFESTO.md#getting-a-spec-out-of-existing-code)*
+
+For our first unit from old code we chose the part that ranks search results. It was small and stored nothing, and it was full of rules with numbers. Before writing them down we followed the result to the screen. It never got there: the next function sorted the list again, every time. Nobody had ever seen that order.
+
+**What we took from it:** before you specify old code, check that somebody sees what it does. If not, delete it. [Report](reports/2026-12-a-button-from-old-code.md#before-anything-was-deleted)
+
+### 73 tests passed, and the button was too short
+
+*Rule 4, and [what no test sees](MANIFESTO.md#what-no-test-sees)*
+
+Then we took a button that asks where the visitor is. We listed what it did, repaired six bugs, wrote the spec, and had the button built again. All 73 tests passed at the first run, and in 11,000 random situations it did what the old one did, but for four listed accidents and one contradiction in the spec. But on wide screens it was 10 pixels too short, on tablets its corners were too round, and it no longer moved when pressed. The spec had a picture. It showed two window sizes, and no pressed button. With a better picture and a table of sizes, the second try was right.
+
+**What we took from it:** what isn't in the spec or its pictures doesn't come back, however many tests pass. The guide now asks for a picture of every size and state. [Report](reports/2026-12-a-button-from-old-code.md#what-came-back-wrong)
 
 ### A new look, and the specs didn't notice
 
