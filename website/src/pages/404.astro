@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../url.ts';
+---
+
+<Base title="Not found · Sengu" description="This page doesn't exist." noindex>
+  <section class="band lost">
+    <h1>An empty plot</h1>
+    <p>Nothing stands here. The page has moved, or it was never built.</p>
+    <p><a class="go" href={url()}>To the front page</a></p>
+  </section>
+</Base>

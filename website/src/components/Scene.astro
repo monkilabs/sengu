@@ -1,0 +1,32 @@
+---
+/** The logo's sun, characters and trees, without its lettering. The ground goes on to both edges of the page. */
+import logo from '../../../brand/sengu-logo.svg?raw';
+
+const [sun, scenery] = [...logo.matchAll(/<path [^>]*? d="([^"]+)"/g)].map(([, d]) => d);
+if (!sun || !scenery) throw new Error('brand/sengu-logo.svg no longer starts with the sun and the scenery.');
+const parts = scenery.match(/M[^M]+/g) ?? [];
+const box = (part: string) => [...part.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
+// What lies on the line y = 0 is ground, what is outside of the sun's middle is a tree, and the rest is 遷宮.
+const ground = parts.filter((part) => box(part).some(([, y]) => y > 1));
+const trees = parts.filter((part) => !ground.includes(part) && box(part).every(([x]) => Math.abs(x) > 150));
+const characters = parts.filter((part) => !ground.includes(part) && !trees.includes(part));
+const stroke = Array.from({ length: 17 }, (_, i) => i - 8).filter((i) => i !== 0);
+---
+
+<svg class="scene" viewBox="-287 -448 574 480" role="img" aria-label="A red sun over trees, with the characters 遷宮: sengu">
+  <defs>
+    <path id="ground" d={ground.join('')}></path>
+    <clipPath id="above"><path d="M-300 -460H300V9H-300Z"></path></clipPath>
+  </defs>
+  <g clip-path="url(#above)">
+    <g class="scene__sun">
+      <path fill="var(--sun)" fill-rule="evenodd" d={sun}></path>
+      <path fill="#161616" fill-rule="evenodd" d={characters.join('')}></path>
+    </g>
+  </g>
+  <g fill="var(--ink)" fill-rule="evenodd">
+    <path d={trees.join('')}></path>
+    <use href="#ground"></use>
+    {stroke.map((i) => <use href="#ground" transform={`translate(${i * 430} 0) scale(${i % 2 ? -1 : 1} 1)`} />)}
+  </g>
+</svg>

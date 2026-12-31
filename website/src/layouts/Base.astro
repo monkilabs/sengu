@@ -1,0 +1,74 @@
+---
+/** Every page's shell: head, header and footer. */
+import '@fontsource-variable/josefin-sans/wght.css';
+import '@fontsource/zen-kaku-gothic-new/latin-400.css';
+import '@fontsource/zen-kaku-gothic-new/latin-700.css';
+import titles from '@fontsource-variable/josefin-sans/files/josefin-sans-latin-wght-normal.woff2?url';
+import words from '@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-400-normal.woff2?url';
+import '../styles/global.css';
+import { pages } from '../documents.ts';
+import { NPM, REPO, url } from '../url.ts';
+
+interface Props {
+  title: string;
+  description: string;
+  /** The page's path under the site's base, such as `manifesto/`. */
+  path?: string;
+  /** For the 404, which has no address of its own. */
+  noindex?: boolean;
+}
+
+const { title, description, path = '', noindex = false } = Astro.props;
+const canonical = new URL(url(path), Astro.site).href;
+const image = new URL(url('og-image.png'), Astro.site).href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    {[titles, words].map((font) => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+    <link rel="icon" type="image/png" sizes="32x32" href={url('icon-32.png')} />
+    <link rel="icon" type="image/svg+xml" href={url('icon.svg')} />
+    <link rel="apple-touch-icon" href={url('apple-touch-icon.png')} />
+    <link rel="sitemap" href={url('sitemap-index.xml')} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sengu" />
+    {!noindex && <meta property="og:url" content={canonical} />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="top__name" href={url()}>Sengu</a>
+      <nav aria-label="Main">
+        {pages.map((page) => <a href={url(page.path)} aria-current={page.path === path ? 'page' : undefined}>{page.name}</a>)}
+        <a href={REPO}>GitHub</a>
+      </nav>
+    </header>
+
+    <main><slot /></main>
+
+    <footer class="end">
+      <p>
+        The text is under <a href={`${REPO}/blob/main/LICENSE`}>CC BY 4.0</a>, and the command and the templates under{' '}
+        <a href={`${REPO}/blob/main/templates/LICENSE`}>MIT</a>. This site sets no cookies and counts nobody.
+      </p>
+      <nav aria-label="More">
+        <a href={`${REPO}/tree/main/reports`}>Reports</a>
+        <a href={`${REPO}/blob/main/SOURCES.md`}>Sources</a>
+        <a href={`${REPO}/blob/main/CHANGELOG.md`}>Changelog</a>
+        <a href={NPM}>npm</a>
+      </nav>
+    </footer>
+  </body>
+</html>
