@@ -68,5 +68,9 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: node --test
+      # What builds the script. It comes from the lock file, and runs nothing while it is installed.
+      - run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm test
+        working-directory: .
       - run: npm publish

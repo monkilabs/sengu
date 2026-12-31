@@ -9,20 +9,20 @@ import { after, before, test } from 'node:test';
 const here = import.meta.dirname;
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 const readme = readFileSync(join(here, 'README.md'), 'utf8');
-const npm = (args, cwd) => execFileSync('npm', args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
-let root;
-let packed;
+const npm = (args: string[], cwd: string) => execFileSync('npm', args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+let root: string;
+let packed: { filename: string; files: { path: string }[] };
 
-const put = (path, text) => {
+const put = (path: string, text: string) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), text);
 };
-const sengu = (...args) => {
+const sengu = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync('npx', ['--no-install', 'sengu', ...args], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' });
   return { status, text: stdout + stderr };
 };
 /** The example in the README that starts with these words, as somebody would copy it. */
-const example = (start) => {
+const example = (start: string) => {
   const block = [...readme.matchAll(/^( *)```\w*\n([\s\S]*?)^ *```$/gm)].find(([, , text]) => text.trimStart().startsWith(start));
   assert.ok(block, `the README has no example that starts with ${start}`);
   return block[2].split('\n').map((line) => line.slice(block[1].length)).join('\n');
@@ -30,7 +30,7 @@ const example = (start) => {
 
 before(() => {
   root = mkdtempSync(join(tmpdir(), 'sengu-'));
-  [packed] = JSON.parse(npm(['pack', '--json', '--pack-destination', root], here));
+  [packed] = JSON.parse(npm(['pack', '--json', '--foreground-scripts=false', '--pack-destination', root], here));
   put('package.json', '{ "name": "shop", "private": true }\n');
   npm(['install', '--offline', '--no-audit', '--no-fund', '--save-dev', `./${packed.filename}`], root);
 });
@@ -43,7 +43,7 @@ test('it holds the script, the two templates, the README and the licence, and no
 
 test('the script, the package and the manifesto have the same version', () => {
   assert.equal(sengu('--version').text.trim(), pkg.version);
-  const [, manifesto] = /This is version (\d+\.\d+)\./.exec(readFileSync(join(here, '..', 'MANIFESTO.md'), 'utf8'));
+  const [, manifesto] = /This is version (\d+\.\d+)\./.exec(readFileSync(join(here, '..', 'MANIFESTO.md'), 'utf8'))!;
   assert.ok(pkg.version.startsWith(`${manifesto}.`), `${pkg.version} is not a version of ${manifesto}`);
   assert.match(example('manifesto:'), new RegExp(`"${manifesto}"`));
   assert.match(readFileSync(join(here, 'manifest.yaml'), 'utf8'), new RegExp(`^manifesto: "${manifesto}"`, 'm'));
@@ -91,7 +91,7 @@ test('where it is not installed, it never tells anybody to run a package of anot
   try {
     mkdirSync(join(elsewhere, 'node_modules', '@monkilabs', 'sengu'), { recursive: true });
     const script = join(elsewhere, 'node_modules', '@monkilabs', 'sengu', 'check.mjs');
-    writeFileSync(script, readFileSync(join(here, 'check.mjs')));
+    writeFileSync(script, readFileSync(join(root, 'node_modules', '@monkilabs', 'sengu', 'check.mjs')));
     const { stderr } = spawnSync(process.execPath, [script, 'nonsense'], { cwd: project, encoding: 'utf8' });
     assert.match(stderr, /: npx @monkilabs\/sengu help$/m);
   } finally {

@@ -23,11 +23,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ matrix.node }}
-      # One test packs the npm package and uses it in an empty project.
-      - run: node --test
-        working-directory: templates
-      # Links, translations, and whether the README shows what the command really says.
-      - run: node --test scripts/docs.test.mjs
+      # TypeScript and the types of Node, only for this repository: the package has no dependencies.
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      # The command, the npm package in an empty project, and the documents: links, translations, and whether the
+      # README shows what the command really says.
+      - run: npm test
 
   version:
     name: What the package ships has a new version
@@ -41,4 +42,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - run: node scripts/version-raised.mjs
+      # Packing the package builds its script.
+      - run: npm ci --ignore-scripts
+      - run: node scripts/version-raised.mts

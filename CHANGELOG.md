@@ -2,6 +2,15 @@
 
 Rules keep their numbers, so an exception still points at the right one.
 
+## 0.7.1, December 2026
+
+The command does what it did in 0.7.0. If you have it from npm, nothing changes for you: it still needs Node 22 and has no dependencies.
+
+| Change | Because |
+| --- | --- |
+| The script is written in TypeScript. The package holds `check.mjs` as before, built from it | A wrong name or a missing value shows while somebody writes, and not only when a test happens to meet it |
+| If you copy the script, copy `check.mts` now. It runs as it is, from Node 22.18 on | `check.mjs` is no longer in the repository |
+
 ## After 0.7, December 2026
 
 Only the texts have changed, so there is nothing to install.

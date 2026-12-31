@@ -56,7 +56,7 @@ Rules that aren't listed did what they did in the first report.
 | 13. Production writes specs too | Held, beyond its wording | 13 of 16 new requirements |
 | 14. A person approves what tests can't judge | Held for the look, not for the content | 27 chapters rewritten |
 
-Version 0.2 had said in plain words that blank records were a problem and that the job which fills them must exist first. Nothing happened. **Writing a rule down more clearly doesn't make it hold.** So this version has less advice about records and [a script that fails without them](../templates/check.mjs). It fills all 37 with one command.
+Version 0.2 had said in plain words that blank records were a problem and that the job which fills them must exist first. Nothing happened. **Writing a rule down more clearly doesn't make it hold.** So this version has less advice about records and [a script that fails without them](../templates/check.mts). It fills all 37 with one command.
 
 ## Did it matter that one session wrote code and tests?
 
