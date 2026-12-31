@@ -1,0 +1,12 @@
+{
+  // Makes templates/check.mjs, the script that the package ships: Node runs no TypeScript inside node_modules.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "rootDir": "templates",
+    "outDir": "templates"
+  },
+  "files": ["templates/check.mts"],
+  "include": []
+}

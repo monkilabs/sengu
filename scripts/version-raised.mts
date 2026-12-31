@@ -14,10 +14,11 @@ if (status === 404) {
 }
 if (status !== 200) throw new Error(`npm answered ${status}`);
 
-const contents = (what) => {
+const contents = (what: string): Record<string, string> => {
   const dir = mkdtempSync(join(tmpdir(), 'pack-'));
   try {
-    const [{ filename }] = JSON.parse(execFileSync('npm', ['pack', what, '--json', '--pack-destination', dir], { cwd: folder, encoding: 'utf8' }));
+    // Packing builds check.mjs, and what the build prints must not get into the JSON.
+    const [{ filename }] = JSON.parse(execFileSync('npm', ['pack', what, '--json', '--foreground-scripts=false', '--pack-destination', dir], { cwd: folder, encoding: 'utf8' }));
     execFileSync('tar', ['-xzf', filename], { cwd: dir });
     return Object.fromEntries(readdirSync(join(dir, 'package'), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name !== 'README.md')
@@ -30,7 +31,7 @@ const contents = (what) => {
 const [here, there] = [contents('.'), contents(`${name}@${version}`)];
 const changed = [...new Set([...Object.keys(here), ...Object.keys(there)])].filter((file) => here[file] !== there[file]);
 if (changed.length) {
-  console.error(`npm has ${name} ${version} with other contents: ${changed.join(', ')}. Raise the version in templates/package.json and in check.mjs.`);
+  console.error(`npm has ${name} ${version} with other contents: ${changed.join(', ')}. Raise the version in templates/package.json and in check.mts.`);
   process.exit(1);
 }
 console.log(`npm has ${name} ${version} already, with the same contents.`);

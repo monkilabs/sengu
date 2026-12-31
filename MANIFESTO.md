@@ -317,7 +317,7 @@ Both rules here come from [AAID](https://dev.to/dawiddahl/aaid-augmented-ai-deve
 
 ## Gates
 
-Only [`sengu`](templates/README.md) comes with this document. It's a small npm package without dependencies, and you can also copy [the script](templates/check.mjs). The other gates are yours to set up, with a tool like those named here or a small script. So is the nightly job that works out [the scores](#the-score): no tool does that yet.
+Only [`sengu`](templates/README.md) comes with this document. It's a small npm package without dependencies, and you can also copy [the script](templates/check.mts), which then needs Node 22.18. The other gates are yours to set up, with a tool like those named here or a small script. So is the nightly job that works out [the scores](#the-score): no tool does that yet.
 
 **A small team starts with three:** `sengu`, the tests of the product, and types and lint. Add the next one when something has slipped through that it would have stopped.
 

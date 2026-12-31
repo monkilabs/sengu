@@ -1,4 +1,4 @@
-// A gate is tested with changes it must reject. Run it with: node --test
+// A gate is tested with changes it must reject. Run it with: npm test
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,24 +6,24 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
-const script = join(import.meta.dirname, 'check.mjs');
-const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const script = join(import.meta.dirname, 'check.mts');
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const by = ['--model', 'vendor/model-5', '--tool', 'agent@3', '--tests-by', 'vendor/model-7'];
-let root;
+let root: string;
 
-const put = (path, text) => {
+const put = (path: string, text: string) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), text);
 };
-const run = (...args) => {
+const run = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
   return { status, text: stdout + stderr };
 };
-const spec = (id, prefix, more = '', risk = 'standard') => `---\nid: ${id}\nrisk: ${risk}\n---\n\n## Purpose\n\nSomebody needs ${id}.\n\n## Requirements\n\n- ${prefix}-1  When asked, it answers.\n${more}`;
+const spec = (id: string, prefix: string, more = '', risk = 'standard') => `---\nid: ${id}\nrisk: ${risk}\n---\n\n## Purpose\n\nSomebody needs ${id}.\n\n## Requirements\n\n- ${prefix}-1  When asked, it answers.\n${more}`;
 const manifest = (exceptions = ' []', rebuild = `{ unit: shop.cart, date: ${day(-3)}, passed: true }`) =>
   put('manifest.yaml', `manifesto: "0.5"  # version\nlast_rebuild: ${rebuild}\nexceptions:${exceptions}\n`);
-const exception = (rule, until) => `\n  - rule: ${rule}\n    owner: jana\n    reason: >-\n      It takes: two\n      lines.\n    until: ${until}`;
-const rejects = (pattern) => {
+const exception = (rule: number | string, until: string) => `\n  - rule: ${rule}\n    owner: jana\n    reason: >-\n      It takes: two\n      lines.\n    until: ${until}`;
+const rejects = (pattern: RegExp) => {
   const { status, text } = run();
   assert.equal(status, 1, text);
   assert.match(text, pattern);
@@ -239,7 +239,7 @@ test('rule 8: nobody reviews a critical unit in the session that wrote it', () =
 
 test('two people count as two makers', () => {
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '', 'critical'));
-  const record = (coder, tester) => run('record', '--model', coder, '--tool', 'editor', '--rebuilt', '--tests-by', tester, '--reviewed-by', tester, 'shop.cart');
+  const record = (coder: string, tester: string) => run('record', '--model', coder, '--tool', 'editor', '--rebuilt', '--tests-by', tester, '--reviewed-by', tester, 'shop.cart');
   record('person/jana', 'person/petr');
   passes();
   record('person/jana', 'person/jana');
@@ -258,7 +258,7 @@ test('rule 2: only a low-risk unit, or one with a shared spec, can do without re
 });
 
 test('in a Git repository only ignored files are left out, whatever their folder is called', () => {
-  const git = (...args) => assert.equal(spawnSync('git', args, { cwd: root }).status, 0);
+  const git = (...args: string[]) => assert.equal(spawnSync('git', args, { cwd: root }).status, 0);
   const before = readFileSync(join(root, 'src/cart/unit.json'), 'utf8');
   put('src/build/lost.ts', 'export {};\n');
   put('src/cart/dist/cart.js', '// made by a build\n');
@@ -405,7 +405,7 @@ test('nothing to check is not a pass', () => {
 });
 
 /** A second unit, and a way to say what each one uses. */
-const unit = (path, id, { uses = [], risk = 'low', purpose = `Somebody needs ${id}.`, code = 'export {};\n' } = {}) => {
+const unit = (path: string, id: string, { uses = [], risk = 'low', purpose = `Somebody needs ${id}.`, code = 'export {};\n' }: { uses?: string[]; risk?: string; purpose?: string; code?: string } = {}) => {
   put(`${path}/SPEC.md`, `---\nid: ${id}\nrisk: ${risk}\ndepends_on: [${uses.join(', ')}]\n---\n\n## Purpose\n\n${purpose}\n`);
   put(`${path}/src/index.ts`, code);
 };
@@ -457,7 +457,7 @@ test('rule 4: units that use each other in a circle', () => {
   recorded();
   const { status, text } = run();
   assert.equal(status, 1);
-  assert.equal(text.match(/in a circle/g).length, 3, text);
+  assert.equal(text.match(/in a circle/g)?.length, 3, text);
   assert.doesNotMatch(text, /shop\.d: /);
   unit('src/c', 'shop.c');
   recorded();
@@ -465,7 +465,7 @@ test('rule 4: units that use each other in a circle', () => {
 });
 
 test('rule 4: the code uses a unit that its spec does not name', () => {
-  const uses = (code, path = 'src/pay') => {
+  const uses = (code: string, path = 'src/pay') => {
     unit(path, 'shop.pay', { code });
     recorded();
     return run().text;
@@ -615,7 +615,7 @@ test('a list is not written over a mistake that would make it wrong', () => {
 test('of two short names that fit, the nearest file and then the longest name wins', () => {
   unit('src/tax', 'shop.tax');
   put('tsconfig.json', '{ "compilerOptions": { "paths": { "~/*": ["./src/cart/*"], "~/tax/*": ["./src/tax/*"], "~end/*/index": ["./src/tax/*"] } } }\n');
-  const used = (from) => {
+  const used = (from: string) => {
     unit('src/pay', 'shop.pay', { code: `import { x } from '${from}';\n` });
     return [...run().text.matchAll(/shop\.pay: uses (\S+)/g)].map(([, id]) => id);
   };
@@ -667,7 +667,7 @@ test('the list draws the units of one area, or the areas when there are several'
   const one = listed();
   assert.match(one, /n0\["shop\.art"\]\n  n1\["shop\.cart"\]\n  n2\["shop\.zoo"\]\n  n2 --> n1\n```/);
   assert.deepEqual([...one.matchAll(/^\| \[([\w.]+)/gm)].map(([, id]) => id), ['shop.art', 'shop.cart', 'shop.zoo']);
-  assert.deepEqual(JSON.parse(run('list', '--json').text).units.map(({ id }) => id), ['shop.art', 'shop.cart', 'shop.zoo']);
+  assert.deepEqual(JSON.parse(run('list', '--json').text).units.map(({ id }: { id: string }) => id), ['shop.art', 'shop.cart', 'shop.zoo']);
   unit('lib/mail', 'mail.send');
   assert.doesNotMatch(listed(), /```mermaid/, 'areas that use nothing of each other need no drawing');
   unit('src/a-last', 'shop.zoo', { uses: ['shop.cart', 'mail.send'] });
@@ -712,9 +712,9 @@ test('the code of a unit is not listed when two units have its ID', () => {
 });
 
 test('the purpose in the list is the first sentence, wherever that ends', () => {
-  const shown = (purpose) => {
+  const shown = (purpose: string) => {
     unit('src/pay', 'shop.pay', { purpose });
-    return /\[shop\.pay\]\([^)]*\) \| (.*?) \| low/.exec(listed())[1];
+    return /\[shop\.pay\]\([^)]*\) \| (.*?) \| low/.exec(listed())![1];
   };
   assert.equal(shown('To pay with a card, e.g. a blue one, at 2.5 percent. `src/pay.ts` does it.'), 'To pay with a card, e.g. a blue one, at 2.5 percent.');
   assert.equal(shown('Who pays?\nEverybody does.'), 'Who pays?');
@@ -723,16 +723,16 @@ test('the purpose in the list is the first sentence, wherever that ends', () => 
 });
 
 test('a copy says how to call it, and the help and the version need no repository that is in order', () => {
-  put('scripts/rules.mjs', readFileSync(script, 'utf8'));
+  put('scripts/rules.mts', readFileSync(script, 'utf8'));
   put('src/cart/src/cart.ts', 'export const cart = [1];\n');
-  const copy = (...args) => spawnSync(process.execPath, ['scripts/rules.mjs', ...args], { cwd: root, encoding: 'utf8' });
-  assert.match(copy().stdout, /shop\.cart: has changed .*Run: node scripts\/rules\.mjs record --model <maker\/model> --tool <tool> shop\.cart$/m);
+  const copy = (...args: string[]) => spawnSync(process.execPath, ['scripts/rules.mts', ...args], { cwd: root, encoding: 'utf8' });
+  assert.match(copy().stdout, /shop\.cart: has changed .*Run: node scripts\/rules\.mts record --model <maker\/model> --tool <tool> shop\.cart$/m);
   put('src/cart/unit.json', 'not JSON');
   for (const word of ['--help', '-h', 'help', '--version', '-v']) assert.equal(copy(word).status, 0, word);
 });
 
 test('rule 2: a comment and a skipped test are no test', () => {
-  const says = (text) => {
+  const says = (text: string) => {
     put('src/cart/acceptance/cart.test.ts', text);
     run('record', '--tests-by', 'vendor/model-7');
     return run().text;
@@ -769,7 +769,7 @@ test('rule 2: a comment and a skipped test are no test', () => {
   ])
     assert.match(says(text), /Problems: 0/, text);
   rmSync(join(root, 'src/cart/acceptance/cart.test.ts'));
-  const inPython = (text) => {
+  const inPython = (text: string) => {
     put('src/cart/acceptance/test_cart.py', text);
     run('record', '--tests-by', 'vendor/model-7');
     return run().text;
@@ -794,7 +794,7 @@ test('what it does not know, it says, with what was probably meant', () => {
     [['files', 'shop.crat'], /No unit is called shop\.crat\. Did you mean shop\.cart\?/],
     [['files'], /Which unit\? .*files shop\.cart/],
     [['check', 'shop.cart'], /takes no names/],
-  ]) {
+  ] as [string[], RegExp][]) {
     const { status, text } = run(...args);
     assert.equal(status, 1, args.join(' '));
     assert.match(text, said);
@@ -823,7 +823,7 @@ test('a unit can be named by its folder, from anywhere in the project', () => {
   assert.equal(run('files', 'src/cart').text, 'src/cart/src/cart.ts\n');
   assert.equal(run('code', 'shop.cart').text, 'src/cart/src/cart.ts\n');
   spawnSync('git', ['init', '-q'], { cwd: root });
-  const inside = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: join(root, 'src/cart'), encoding: 'utf8' });
+  const inside = (...args: string[]) => spawnSync(process.execPath, [script, ...args], { cwd: join(root, 'src/cart'), encoding: 'utf8' });
   assert.match(inside().stdout, /Problems: 0\./);
   assert.equal(inside('files', '.').stdout, 'src/cart/src/cart.ts\n');
 });
@@ -921,7 +921,7 @@ test('init never changes a file, and says why it cannot make a unit', () => {
 });
 
 test('init writes the test for the language and the tool of the project', () => {
-  const made = (folder, name) => {
+  const made = (folder: string, name: string) => {
     const { status, text } = run('init', folder);
     assert.equal(status, 0, text);
     return readFileSync(join(root, folder, 'acceptance', name), 'utf8');
@@ -939,10 +939,10 @@ test('init writes the test for the language and the tool of the project', () => 
 });
 
 test('init finds an ID and a prefix that nobody has', () => {
-  const start = (folder) => {
+  const start = (folder: string) => {
     assert.equal(run('init', folder).status, 0, folder);
     const text = readFileSync(join(root, folder, 'SPEC.md'), 'utf8');
-    return [/^id: (.+)$/m.exec(text)[1], /^- (\w+)-1/m.exec(text)[1]];
+    return [/^id: (.+)$/m.exec(text)![1], /^- (\w+)-1/m.exec(text)![1]];
   };
   assert.deepEqual(start('src/shop/basket'), ['shop.basket', 'BAS']);
   assert.deepEqual(start('apps/shop/basket'), ['apps.shop.basket', 'BASK']);
@@ -1002,7 +1002,7 @@ test('rule 4: a unit that others use needs a contract, and one in plain words na
 });
 
 test('rule 7: what is mistyped in manifest.yaml is named', () => {
-  const says = (text, pattern) => {
+  const says = (text: string, pattern: RegExp) => {
     put('manifest.yaml', text);
     rejects(pattern);
   };
@@ -1015,7 +1015,7 @@ test('rule 7: what is mistyped in manifest.yaml is named', () => {
   says('last_rebuild: { unit: shop.gone, date: 2026-12-28 }\n', /Rule 7 .*no unit is called that\. If it has gone since, leave out its name/);
   says(`last_rebuild: { unit: shop.cart, date: ${day(40)} }\n`, /Rule 7 .*which is still to come/);
   // A mistyped name in an exception must not make it one for the whole project.
-  const mistyped = (lines) => `exceptions:\n  - rule: 9\n    owner: jana\n${lines}`;
+  const mistyped = (lines: string) => `exceptions:\n  - rule: 9\n    owner: jana\n${lines}`;
   says(mistyped('    reason: Later.\n    unit: [shop.other]\n    until: 2099-01-01\n'), /exception 1: has "unit", which is nothing that an exception can say\. Did you mean "units"\? Until that is right, it excuses nothing/);
   says(mistyped('    reason: Later.\n    until: 2099-01-01\n    unit: [shop.other]\n'), /Did you mean "units"\?/);
   says('exceptions: [{ rule: 9, owner: jana, reason: Later, until: 2099-01-01 }]\n', /has its exceptions on one line/);
@@ -1088,7 +1088,7 @@ test('rule 8: tests by nobody knows whom prove nothing', () => {
 });
 
 test('the record points at the tests when a requirement has changed and they have not', () => {
-  const git = (...args) => assert.equal(spawnSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', ...args], { cwd: root }).status, 0);
+  const git = (...args: string[]) => assert.equal(spawnSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', ...args], { cwd: root }).status, 0);
   put('src/cart/SPEC.md', spec('shop.cart', 'CART', '- CART-2  Holds 10 things.\n'));
   put('src/cart/acceptance/two.test.ts', "test('CART-2', () => {});\n");
   run('record', '--tests-by', 'b/1');

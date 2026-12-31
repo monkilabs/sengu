@@ -1,0 +1,19 @@
+{
+  "name": "sengu-workspace",
+  "private": true,
+  "description": "What it takes to work on Sengu. The package itself is in templates/",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "test": "node --test \"templates/*.test.mts\" \"scripts/*.test.mts\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}

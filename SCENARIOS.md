@@ -118,7 +118,7 @@ After the first release nearly every picture, style and text was replaced. That 
 
 Every unit has a file that says which model built it. After the first release all 26 files were blank. The next version of the manifesto said in plain words that this was a problem, and that a job had to fill them. Nobody built the job. Two days later 37 of 37 were blank.
 
-**What we took from it:** writing a rule down more clearly doesn't make it hold. The templates now bring [a script](templates/check.mjs) that fails on a blank record and fills it with one command. [Report](reports/2026-12-two-days-after-release.md#what-each-rule-did)
+**What we took from it:** writing a rule down more clearly doesn't make it hold. The templates now bring [a script](templates/check.mts) that fails on a blank record and fills it with one command. [Report](reports/2026-12-two-days-after-release.md#what-each-rule-did)
 
 ### The empty list
 
@@ -134,7 +134,7 @@ A project lists the rules it doesn't follow yet. This list was empty from start 
 
 A person asked where all the units were listed. Nowhere, so we wanted to make a list from the specs, which name the units that each one uses. First we compared them with the imports in the code. 34 of the 39 specs that the project had by then were wrong. Nearly every chapter left out the unit that draws its pictures, and named one that it didn't use. Two units used each other. The specs had been copied from one another, and nothing had ever compared that line with the code.
 
-**What we took from it:** a list made from unchecked specs would have looked tidy and been wrong. The [script](templates/check.mjs) now compares the two on every pull request.
+**What we took from it:** a list made from unchecked specs would have looked tidy and been wrong. The [script](templates/check.mts) now compares the two on every pull request.
 
 ### Who wrote the tests
 

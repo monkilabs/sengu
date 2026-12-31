@@ -1,0 +1,3 @@
+node_modules
+# Built from check.mts, for the package
+/templates/check.mjs
