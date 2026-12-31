@@ -1,0 +1,76 @@
+---
+import Base from '../layouts/Base.astro';
+import Scene from '../components/Scene.astro';
+import { front, line, render } from '../documents.ts';
+import { url } from '../url.ts';
+
+const { attempt } = front;
+const [first, second, output] = attempt.blocks;
+const rules = await Promise.all(front.rules.map(async (rule) => ({ ...rule, rule: await line(rule.rule), more: await line(rule.more) })));
+const [keep, rebuild] = front.promise.split(/(?<=\.) /);
+const html = async (text: string) => (await render(text)).html;
+const code = front.folder.length - 1;
+---
+
+<Base title={`Sengu: ${front.promise}`} description={front.lead}>
+  <section class="hero">
+    <h1>{keep}<br />{rebuild}</h1>
+    <div class="hero__words">
+      <p>{front.lead}</p>
+      <p class="hero__go"><a class="go" href={url('manifesto/')}>Read the manifesto</a> <a href="#try">Try it on one folder</a></p>
+    </div>
+    <Scene />
+  </section>
+
+  <section class="band kept">
+    <p class="say" set:html={await line(front.definition)} />
+    <div class="kept__unit">
+      <div set:html={await html(front.unit)} />
+      <dl class="folder">
+        {front.folder.map(([name, what], i) => (
+          <div class={i === code ? 'folder__code' : undefined}><dt><code>{name}</code></dt><dd set:html={line(what)} /></div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <section class="band" id="rules">
+    <h2>The {rules.length} rules</h2>
+    <p class="legend"><span class="number number--checked" aria-hidden="true"></span>A red sun marks the {rules.filter((rule) => rule.checked).length} that the command checks.</p>
+    <ol class="rules">
+      {rules.map(({ number, rule, more, checked }) => (
+        <li value={number}>
+          <span class:list={['number', { 'number--checked': checked }]} aria-hidden="true">{number}</span>
+          <h3 set:html={rule} />
+          <p set:html={more} />
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="band shrine">
+    <h2>The shrine that is always new</h2>
+    <div class="shrine__story" set:html={await html(front.story.join('\n\n'))} />
+    <table class="alike">
+      <thead><tr><th scope="col">At Ise</th><th scope="col">In software</th></tr></thead>
+      <tbody>{front.alike.map(([ise, software]) => <tr><td set:html={line(ise)} /><td set:html={line(software)} /></tr>)}</tbody>
+    </table>
+    <div class="shrine__respect" set:html={await html(front.respect)} />
+  </section>
+
+  <section class="band try" id="try">
+    <h2>Try it on one folder</h2>
+    <div set:html={await html(attempt.intro)} />
+    <pre><code>{first}</code></pre>
+    <div set:html={await html(attempt.writes)} />
+    <pre><code>{second}</code></pre>
+    <div set:html={await html(attempt.finds)} />
+    <pre class="try__output"><code>{output}</code></pre>
+    <div set:html={await html(attempt.then)} />
+  </section>
+
+  <section class="band stands">
+    <h2>Where it stands</h2>
+    <div set:html={await html(front.stands)} />
+  </section>
+</Base>

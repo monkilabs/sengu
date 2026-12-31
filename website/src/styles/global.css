@@ -1,0 +1,621 @@
+/* Sengu's site. White, black and the red of the logo, and at night the logo's own night colours.
+   Titles are set in the letters of the logo, Josefin Sans. */
+
+:root {
+  --paper: #fff;
+  --ink: #161616;
+  --sun: #dd3227;
+  --quiet: #595959;
+  --field: #161616;
+  --on-field: #fff;
+  --title: 'Josefin Sans Variable', 'Josefin Sans', Futura, 'Century Gothic', sans-serif;
+  --text: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans JP', system-ui, sans-serif;
+  --code: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+  --side: max(5vw, 20px);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #161616;
+    --ink: #f6f3ec;
+    --quiet: #b3afa6;
+    --field: #000;
+    --on-field: #f6f3ec;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 24px;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 17px/1.65 var(--text);
+  overflow-wrap: break-word;
+}
+
+::selection {
+  background: var(--sun);
+  color: #fff;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--title);
+  font-weight: 700;
+  line-height: 1.08;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+p,
+ul,
+ol,
+dl,
+pre {
+  margin: 0 0 1em;
+}
+
+a {
+  color: inherit;
+  text-decoration: underline 2px var(--sun);
+  text-underline-offset: 0.22em;
+}
+a:hover {
+  text-decoration-thickness: 4px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 3px;
+}
+
+code,
+pre {
+  font-family: var(--code);
+  font-size: 0.88em;
+}
+
+pre {
+  overflow-x: auto;
+  line-height: 1.6;
+}
+
+.go {
+  display: inline-block;
+  padding: 0.62em 1.1em;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  text-decoration: none;
+}
+.go:hover {
+  background: var(--sun);
+  color: #fff;
+}
+
+/* ── The top and the end of every page ── */
+
+.top,
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 40px;
+  padding: 20px var(--side);
+}
+.top {
+  align-items: center;
+}
+.top nav,
+.end nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.top a,
+.end nav a {
+  padding-block: 8px;
+  text-decoration-color: transparent;
+}
+.top a:hover,
+.top a[aria-current],
+.end nav a:hover {
+  text-decoration-color: var(--sun);
+}
+.top .top__name {
+  padding-top: 12px;
+  font: 700 26px/1 var(--title);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.end {
+  padding-block: 40px;
+  font-size: 15px;
+  color: var(--quiet);
+}
+.end p {
+  max-width: 60ch;
+  margin: 8px 0;
+}
+
+/* ── The front page ── */
+
+.band {
+  padding: clamp(64px, 9vw, 128px) var(--side);
+}
+.band > h2 {
+  font-size: clamp(34px, 5vw, 60px);
+  margin-bottom: 0.6em;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 0 40px;
+  padding: 0 var(--side);
+  overflow-x: clip;
+}
+/* The title stands across the page, and the top of the sun comes up behind it. */
+.hero h1 {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1 / 2 / -1;
+  margin-left: -0.05em;
+  padding-top: 0.25em;
+  font-size: min(8.1vw, 18vh, 150px);
+  line-height: 0.98;
+  white-space: nowrap;
+}
+.hero__words {
+  grid-area: 2 / 1;
+  padding-bottom: clamp(56px, 6vw, 96px);
+}
+.hero .scene {
+  grid-area: 2 / 2;
+  margin-top: -3.2vw;
+}
+.hero p {
+  max-width: 34em;
+  margin: 1.4em 0 0;
+  font-size: clamp(17px, 1.4vw, 20px);
+}
+.hero__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+}
+
+/* The ground line goes on past the drawing, to both edges of the page. */
+.scene {
+  display: block;
+  width: 100%;
+  max-width: 660px;
+  height: auto;
+  margin-inline: auto;
+  overflow: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene__sun {
+    animation: rise 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(170px);
+    }
+  }
+}
+
+.say {
+  max-width: 24em;
+  font: 600 clamp(25px, 3.5vw, 46px) / 1.28 var(--title);
+  text-wrap: pretty;
+}
+
+.kept__unit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 32px 64px;
+  margin-top: clamp(48px, 7vw, 96px);
+}
+
+.folder {
+  margin: 0;
+}
+.folder div {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: 4px 20px;
+  padding: 9px 16px;
+}
+.folder dt {
+  font-weight: 700;
+}
+.folder dd {
+  margin: 0;
+}
+.folder .folder__code {
+  margin-top: 8px;
+  padding-block: 18px;
+  background: var(--sun);
+  color: #fff;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.1em;
+  height: 2.1em;
+  font-weight: 700;
+  border-radius: 50%;
+}
+.number--checked {
+  background: var(--sun);
+  color: #fff;
+}
+.legend .number {
+  width: 18px;
+  height: 18px;
+}
+
+.rules {
+  margin: clamp(32px, 5vw, 72px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rules li {
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 0 clamp(16px, 4vw, 64px);
+  align-items: start;
+}
+.rules li + li {
+  margin-top: clamp(36px, 4.4vw, 64px);
+}
+.rules .number {
+  font-size: 19px;
+}
+.rules h3 {
+  padding-top: 0.12em;
+  font-size: clamp(27px, 3.4vw, 46px);
+}
+.rules p {
+  max-width: 36em;
+  margin: 0.45em 0 0;
+}
+
+.shrine {
+  background: var(--sun);
+  color: #fff;
+}
+.shrine a {
+  text-decoration-color: #fff;
+  outline-color: #fff;
+}
+.shrine ::selection {
+  background: #161616;
+  color: #fff;
+}
+.shrine__story {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: clamp(19px, 1.7vw, 24px);
+  line-height: 1.5;
+}
+.shrine__story p {
+  margin: 0;
+  padding-right: clamp(16px, 4vw, 64px);
+}
+.alike {
+  width: 100%;
+  margin: clamp(32px, 5vw, 64px) 0;
+  border-collapse: collapse;
+}
+.alike th,
+.alike td {
+  width: 50%;
+  padding: 0 clamp(16px, 4vw, 64px) 24px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.alike th {
+  font: 700 24px/1.2 var(--title);
+}
+.alike td {
+  font-weight: 700;
+}
+.shrine__respect {
+  max-width: 38em;
+}
+.shrine__respect p {
+  margin: 0;
+}
+
+.try > div {
+  max-width: 40em;
+}
+.try pre {
+  margin: 28px calc(-1 * var(--side));
+  padding: 26px var(--side);
+  background: var(--field);
+  color: var(--on-field);
+  font-size: clamp(15px, 1.7vw, 21px);
+}
+.try .try__output {
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.stands {
+  padding-top: 0;
+}
+.stands > div {
+  max-width: 40em;
+  font-size: clamp(18px, 1.6vw, 21px);
+}
+
+.lost h1 {
+  font-size: clamp(42px, 8vw, 112px);
+  margin-bottom: 0.4em;
+}
+
+/* ── A document ── */
+
+.document {
+  display: grid;
+  grid-template-columns: minmax(0, 15em) minmax(0, 44em);
+  gap: 0 clamp(32px, 6vw, 96px);
+  padding: clamp(32px, 6vw, 88px) var(--side) 40px;
+}
+.document > h1 {
+  grid-column: 1 / -1;
+  max-width: 14em;
+  margin-bottom: clamp(36px, 5vw, 72px);
+  font-size: clamp(38px, 6.4vw, 88px);
+  line-height: 1;
+}
+.contents {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.contents ul {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+.contents a {
+  display: block;
+  padding: 6px 0;
+  text-decoration-color: transparent;
+}
+.contents a:hover {
+  text-decoration-color: var(--sun);
+}
+
+article h2 {
+  margin: 2.2em 0 0.7em;
+  font-size: clamp(30px, 3.4vw, 42px);
+}
+article h3 {
+  margin: 2em 0 0.6em;
+  font-size: 25px;
+}
+article > h2:first-child {
+  margin-top: 0;
+}
+article li {
+  margin-bottom: 0.45em;
+}
+article ul,
+article ol {
+  padding-left: 1.35em;
+}
+article li::marker {
+  color: var(--sun);
+  font-weight: 700;
+}
+article pre {
+  margin: 1.6em 0;
+  padding: 20px 22px;
+  background: var(--field);
+  color: var(--on-field);
+}
+article blockquote {
+  margin: 1.6em 0;
+  padding: 2px 0 2px 24px;
+  border-left: 8px solid var(--sun);
+}
+article blockquote p {
+  margin: 0;
+}
+
+.table {
+  margin: 1.6em 0;
+  overflow-x: auto;
+}
+.table table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.table th,
+.table td {
+  min-width: 8em;
+  padding: 10px 20px 10px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.table thead th {
+  border-bottom: 3px solid var(--ink);
+}
+.table tr + tr :is(th, td) {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.flow {
+  margin: 2em 0;
+  padding: 0 !important;
+  list-style: none;
+}
+.flow > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 0 24px;
+  margin: 0;
+  padding: 0 0 26px 40px;
+}
+.flow > li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.flow > li:first-child::before {
+  background: var(--sun);
+}
+.flow > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 23px;
+  bottom: -5px;
+  width: 4px;
+  background: var(--ink);
+}
+.flow b,
+.flow span {
+  grid-column: 1;
+}
+.flow span {
+  font-size: 15px;
+  color: var(--quiet);
+}
+.flow ul {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  list-style: none;
+}
+.flow ul li {
+  margin: 0;
+}
+.flow ul li::before {
+  content: '→ ';
+}
+.flow i {
+  font-style: normal;
+  color: var(--quiet);
+}
+
+.formula {
+  margin: 1.6em 0;
+  overflow-x: auto;
+  font-size: 1.15em;
+}
+
+.document__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  margin: 72px 0 32px;
+}
+
+@media (max-width: 860px) {
+  .hero,
+  .kept__unit,
+  .document {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero h1 {
+    padding-top: 0.5em;
+    font-size: min(8.3vw, 72px);
+  }
+  .hero__words {
+    padding-bottom: 40px;
+  }
+  .hero .scene {
+    grid-area: 3 / 1;
+    width: 86%;
+    margin-top: 0;
+  }
+  .shrine__story {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1em;
+  }
+  .rules li {
+    grid-template-columns: 2.7em minmax(0, 1fr);
+  }
+  .rules p {
+    grid-column: 2;
+  }
+  .contents ul {
+    position: static;
+    max-height: none;
+    margin-bottom: 40px;
+    columns: 2 12em;
+  }
+}
+
+@media (max-width: 520px) {
+  .top nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0 8px;
+    font-size: 15px;
+  }
+  .hero h1 {
+    padding-top: 0.3em;
+    font-size: 14.4vw;
+    white-space: normal;
+  }
+  .folder div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .flow > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .flow ul {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}

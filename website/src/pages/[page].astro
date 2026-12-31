@@ -1,0 +1,28 @@
+---
+/** One document of the repository. */
+import Base from '../layouts/Base.astro';
+import { pages, render, summary } from '../documents.ts';
+import { REPO, url } from '../url.ts';
+
+export const getStaticPaths = () => pages.map((page, i) => ({ params: { page: page.path.slice(0, -1) }, props: { page, next: pages[i + 1] } }));
+
+const { page, next } = Astro.props;
+const { title, first } = summary(page.text);
+const { html, headings } = await render(page.text.replace(/^# .*\n/, ''));
+---
+
+<Base title={title.startsWith('Sengu') || title.endsWith('Sengu') ? title : `${title} · Sengu`} description={first} path={page.path}>
+  <div class="document">
+    <h1>{title.replace(/^Sengu: a/, 'A')}</h1>
+    <nav class="contents" aria-label="On this page">
+      <ul>{headings.filter(({ depth }) => depth === 2).map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ul>
+    </nav>
+    <article>
+      <Fragment set:html={html} />
+      <p class="document__next">
+        {next && <a class="go" href={url(next.path)}>{summary(next.text).title}</a>}
+        <a href={`${REPO}/blob/main/${page.file}`}>This page on GitHub</a>
+      </p>
+    </article>
+  </div>
+</Base>
