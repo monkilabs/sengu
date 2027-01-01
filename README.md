@@ -15,7 +15,7 @@ AI writes more and more of our code, and better models keep coming. Sengu is for
 
 That works only if everything the part must do is written down outside the code. Sengu is a [manifesto](MANIFESTO.md) of 14 rules for doing that, and a small command that checks the seven that a script can check. It's free, has no dependencies, and sends nothing anywhere.
 
-**[Read it as a site: monkilabs.github.io/sengu](https://monkilabs.github.io/sengu/)**
+**[Read it as a site: sengu.monkilabs.dev](https://sengu.monkilabs.dev/)**
 
 ## Try it on one folder
 

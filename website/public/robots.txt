@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sengu.monkilabs.dev/sitemap-index.xml
