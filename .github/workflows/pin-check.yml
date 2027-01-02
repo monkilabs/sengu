@@ -1,0 +1,29 @@
+# Every action that these workflows call is pinned to a full commit SHA, with its version in a comment. The check is the
+# one that our other repositories use, from monkilabs/.github.
+#
+# A tag can move: whoever controls an action's repository can point `v7` at new code, and the next run executes it. Here
+# that run may hold the token that npm trusts to publish. A commit SHA can't move.
+#
+# It runs on pull requests that change .github, the only place where a `uses:` line can be. Before you make this check
+# required, move the filter into the job: GitHub leaves a required check of a skipped workflow pending.
+name: Action pins
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pin-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pins:
+    name: Pins
+    uses: monkilabs/.github/.github/workflows/pin-check.yml@fa3b22c66d64437df7e68d818f2f02bf30840644 # monkilabs/.github#11
+    with:
+      # Other people's actions name a full version (`# v7.0.1`). Our own name the pull request that added them.
+      comment-pattern: 'v[0-9]+\.[0-9]+\.[0-9]+|monkilabs/\.github#[0-9]+'
