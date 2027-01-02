@@ -1,0 +1,9 @@
+# What the secret scan (.github/workflows/secret-scan.yml) may pass over.
+#
+# Nothing so far: on 2 January 2027 the whole history was scanned without a finding. When the scan stops at something that
+# is no secret, add an [allowlist] as narrow as the finding: the path of a test's file, or the line with the made-up value.
+# Never a whole rule.
+title = "monkilabs/sengu"
+
+[extend]
+useDefault = true

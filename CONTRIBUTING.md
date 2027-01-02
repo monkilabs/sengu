@@ -22,7 +22,7 @@ What helps most is a report from a real project: you deleted a unit and had it b
 | The site in [`website/`](website/) | Its texts are these documents, so change those. For the look, run `npm install` and `npm run dev` in that folder, and `npm run check` at the end, which follows every link. You need Node 22.23 or newer. A merge puts it online |
 | A rule | Open an issue first. A rule needs a check, or a reason why a machine can't check it |
 
-Write the pull request for somebody who hasn't followed the discussion: what was wrong, what is different now, and how you know.
+Write the pull request for somebody who hasn't followed the discussion: what was wrong, what is different now, and how you know. Start its title and the first line of each commit with a type, such as `docs:`, `fix:` or `feat:`.
 
 ## Licences
 
