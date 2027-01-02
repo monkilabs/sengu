@@ -16,7 +16,7 @@ Every commit carries the conversation that led to it. Whoever wonders why a line
 
 We'd start with the first two: the request in the message, the rest beside the branch. Tools for the second exist, among them [Entire](https://github.com/entireio/cli), [Agent Note](https://dev.to/wasabeef/introducing-agent-note-saving-the-why-behind-ai-assisted-code-in-git-30a8) and Git AI.
 
-- **Clean it before it's stored.** Chats contain passwords, customers' data and remarks about colleagues. Entire removes the secrets it recognises, and calls that best effort. In a public repo everybody can read the rest, so the conversations of a public project belong in a private place.
+- **Clean it before it's stored.** Chats contain passwords, customers' data and remarks about colleagues. Entire removes the secrets it recognises, and calls that best effort. Where an assistant reads its data through [Sosie](https://sosie.monkilabs.dev/), which is also ours, `sosie scan` finds the real values from there that got into a chat another way. In a public repo everybody can read the rest, so the conversations of a public project belong in a private place.
 - **People know that it's kept,** and who can read it.
 - **Use it to check the spec.** A model reads the conversations behind a unit and lists every request that no requirement covers. Each one is a gap, or something that was dropped on purpose and should say so.
 - **A rebuild doesn't get to see it.** The new session works only from what is kept. Otherwise the conversation fills the gaps, and the drill no longer shows them.

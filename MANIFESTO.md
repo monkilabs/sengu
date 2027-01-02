@@ -493,14 +493,14 @@ They live in `docs/`. Start with the first four, and add the others when there i
 | AI evals | For features that call a model: [about 100 good examples and three to five metrics](https://deepeval.com/blog/eval-driven-development) that match human judgement, and pass marks | A prompt or model changes, or a new failure appears |
 
 - **When documents, tickets or conversations disagree,** the unit spec wins on behaviour, and the latest decision record wins on technology and structure.
-- **Assistant instructions stay short.** Keep one source, and generate the file each assistant reads from it.
+- **Assistant instructions stay short.** Keep one source, and generate the file each assistant reads from it. [OpenCastle](https://www.opencastle.dev/), which is also ours, is one tool that does this.
 
 ## Handover to future models
 
 A future model also needs:
 
 - **A one-command start.** The app runs with test data and no human steps.
-- **Realistic data without real people.** Consistent fakes in the shape of the real data are also the inputs for comparing old and new code.
+- **Realistic data without real people.** Consistent fakes in the shape of the real data are also the inputs for comparing old and new code. [Sosie](https://sosie.monkilabs.dev/), which is also ours, is one tool that reads a database or an API this way.
 - **A map.** The [list of units](#where-things-live) shows what there is and what hangs on what.
 - **Thin wrappers around vendors.** Payments, email and model APIs each sit behind a contract of yours, so one can be replaced alone.
 - **Prompts and instructions with an expiry.** They are in version control, each with a note that says which model it was tuned for. When a new model arrives, test each one again and delete what it no longer needs.
