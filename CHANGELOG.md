@@ -21,6 +21,7 @@ Only the texts have changed, so there is nothing to install.
 | A unit with a look keeps pictures of every size and state | All tests passed, and the look came back wrong in three places |
 | Old code moves into the unit's folder before its spec is written, and only if somebody sees its result | The guide and the manifesto said different things. And the first code that we chose had no effect |
 | A difference between old and new can also be a mistake in a test | One test asked for the way in which the old code did it |
+| The texts name OpenCastle and Sosie as examples, and say that we make them too | Each does what a sentence here asks for. You need neither of them |
 
 ## 0.7, December 2026
 

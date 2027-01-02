@@ -166,4 +166,4 @@ Then [tell us what the spec was missing](https://github.com/monkilabs/sengu/issu
 
 ## What comes next
 
-Take the next folder when you have a reason to change it anyway. [Adoption](MANIFESTO.md#adoption) describes the way from there to a whole app.
+Take the next folder when you have a reason to change it anyway. Your assistant has to know how to work on a unit, so write it into its instructions, or let it read a skill such as [`unit-specs`](https://github.com/monkilabs/opencastle/blob/main/src/orchestrator/skills/unit-specs/SKILL.md), which comes with our OpenCastle. [Adoption](MANIFESTO.md#adoption) describes the way from there to a whole app.
